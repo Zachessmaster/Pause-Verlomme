@@ -1,74 +1,148 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Cafet Roger Verlomme</title>
+  <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Caisse Cafet</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 
-  <div class="root">
+<!-- ========== ÉCRAN LOGIN ========== -->
+<div class="screen" id="screen-login">
+  <div class="login-wrap">
+    <div class="login-logo">☕</div>
+    <div class="login-title">Cafet Roger Verlomme</div>
+    <div class="login-sub">Qui êtes-vous ?</div>
 
-    <header class="header">
-      <div>
-        <div class="cafet-titre">
-           <span class="cafet-nom">Cafet</span>
-           <span class="cafet-utrillo">UTRILLO</span>
-        </div>
-        <div class="date-heure" id="date-heure"></div>
-        <div class="session-badge" id="session-badge"></div>
-        <div class="label">Total en cours</div>
-        <div class="total-value" id="total-display">0,00 €</div>
-        <div class="progress-wrap">
-          <div class="progress-bar" id="prog-bar"></div>
-        </div>
-        <div class="progress-label" id="prog-label">Objectif : 0,00 € / 50,00 €</div>
-      </div>
-      <div class="header-right">
-        <div class="label">Ventes</div>
-        <div class="nb-ventes" id="nb-ventes">0</div>
-      </div>
-    </header>
-
-    <div class="grid" id="buttons"></div>
-
-    <div class="caisse-inputs">
-      <div class="caisse-champ">
-        <label for="input-debut">💰 Caisse de départ (€)</label>
-        <input type="number" id="input-debut" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
-      </div>
-      <div class="caisse-champ">
-        <label for="input-fin">🏁 Caisse de fin (€)</label>
-        <input type="number" id="input-fin" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
-      </div>
+    <div class="user-list" id="user-list">
+      <!-- rempli par JS -->
+      <div class="login-loading">Chargement…</div>
     </div>
 
-    <div class="actions">
-      <button class="btn-undo" id="btn-undo" onclick="annuler()">↩ Annuler</button>
-      <button class="btn-export" onclick="exporter()">↓ Export</button>
-      <button class="btn-stock" onclick="window.location.href='stock.html'">📦 Stock</button>
-      <button class="btn-reset" onclick="reset()">✕ Reset</button>
+    <div class="pin-section" id="pin-section" style="display:none">
+      <div class="pin-nom" id="pin-nom">—</div>
+      <div class="pin-label">Code PIN</div>
+      <div class="pin-dots" id="pin-dots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="pin-pad">
+        <button class="pin-key" onclick="pinKey(1)">1</button>
+        <button class="pin-key" onclick="pinKey(2)">2</button>
+        <button class="pin-key" onclick="pinKey(3)">3</button>
+        <button class="pin-key" onclick="pinKey(4)">4</button>
+        <button class="pin-key" onclick="pinKey(5)">5</button>
+        <button class="pin-key" onclick="pinKey(6)">6</button>
+        <button class="pin-key" onclick="pinKey(7)">7</button>
+        <button class="pin-key" onclick="pinKey(8)">8</button>
+        <button class="pin-key" onclick="pinKey(9)">9</button>
+        <button class="pin-key pin-back" onclick="pinRetour()">⌫</button>
+        <button class="pin-key" onclick="pinKey(0)">0</button>
+        <button class="pin-key pin-cancel" onclick="annulerLogin()">✕</button>
+      </div>
+      <div class="pin-error" id="pin-error"></div>
     </div>
-
-    <div class="journal-box">
-      <div class="section-title">Dernières ventes</div>
-      <div id="journal-list"><div class="vide">Aucune vente pour l'instant</div></div>
-    </div>
-
-    <div class="ecart-box" id="ecart-box" style="display:none">
-      <div class="section-title">Bilan de caisse</div>
-      <div id="ecart-contenu"></div>
-    </div>
-
-    <div class="stats-grid" id="stats"></div>
-
   </div>
+</div>
 
-  <div class="toast" id="toast"></div>
+<!-- ========== ÉCRAN CAISSE ========== -->
+<div class="screen hidden" id="screen-caisse">
 
-  <script src="caisse.js"></script>
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <div class="header-title">☕ Cafet</div>
+      <div class="header-badge" id="session-badge">—</div>
+    </div>
+    <div class="header-right">
+      <span class="header-user" id="header-user">—</span>
+      <button class="btn-icon" onclick="toggleTheme()" title="Mode sombre">🌙</button>
+      <a href="stock.html" class="btn-nav">📦</a>
+      <button class="btn-nav btn-logout" onclick="logout()">⏏</button>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- TOTAL -->
+    <section class="total-card">
+      <div class="total-left">
+        <div class="total-label">Total session</div>
+        <div class="total-amount" id="total-display">0,00 €</div>
+        <div class="progress-wrap">
+          <div class="progress-bar" id="prog-bar" style="width:0%"></div>
+        </div>
+        <div class="progress-label" id="prog-label">0 / 50,00 €</div>
+      </div>
+      <div class="total-right">
+        <div class="ventes-count" id="nb-ventes">0</div>
+        <div class="ventes-label">ventes</div>
+      </div>
+    </section>
+
+    <!-- CAISSE INPUTS -->
+    <section class="caisse-section">
+      <div class="caisse-row">
+        <label class="caisse-label">🏦 Caisse départ</label>
+        <input type="number" inputmode="decimal" min="0" step="0.5"
+               placeholder="0,00" id="input-debut" class="caisse-input">
+      </div>
+      <div class="caisse-row">
+        <label class="caisse-label">💰 Caisse fin</label>
+        <input type="number" inputmode="decimal" min="0" step="0.5"
+               placeholder="0,00" id="input-fin" class="caisse-input">
+      </div>
+      <div class="ecart-box" id="ecart-box" style="display:none">
+        <span class="ecart-label">Écart de caisse</span>
+        <span class="ecart-val" id="ecart-val">—</span>
+      </div>
+    </section>
+
+    <!-- GRILLE PRODUITS -->
+    <div class="products-grid" id="buttons"></div>
+
+    <!-- ACTIONS -->
+    <section class="actions-bar">
+      <button class="btn-action btn-undo" id="btn-undo" onclick="annuler()" disabled>↩ Annuler</button>
+      <button class="btn-action btn-export" onclick="exporter()">↓ Export</button>
+      <button class="btn-action btn-cloture" onclick="cloturerSession()">✓ Clôturer</button>
+    </section>
+
+    <!-- JOURNAL -->
+    <section class="card-section">
+      <div class="section-title">Dernières ventes</div>
+      <div id="journal-list"><div class="empty-state">Aucune vente pour l'instant</div></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="card-section" id="stats-section" style="display:none">
+      <div class="section-title">Répartition par produit</div>
+      <div class="stats-grid" id="stats"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ========== MODAL CLÔTURE ========== -->
+<div class="modal-overlay hidden" id="modal-cloture">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📋 Résumé de session</div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="fermerModal()">Annuler</button>
+      <button class="btn-danger" onclick="confirmerReset()">Clôturer et vider ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="caisse.js"></script>
 </body>
 </html>

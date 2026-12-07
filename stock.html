@@ -1,40 +1,54 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Stock Cafet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Stock — Cafet Roger Verlomme</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 
-  <div class="root">
-
-    <header class="header">
-      <div>
-        <div class="label">Gestion du stock</div>
-        <div class="total-value" id="date-affichage" style="font-size:18px"></div>
-      </div>
-      <div class="header-right">
-        <button class="btn-retour" onclick="window.location.href='index.html'">← Caisse</button>
-      </div>
-    </header>
-
-    <div class="stock-intro">
-      Saisis les quantités de départ en début de semaine. Le stock attendu se met à jour automatiquement à chaque vente.
-    </div>
-
-    <div class="section-title" style="margin-bottom:8px">📦 Stock de la semaine</div>
-    <div id="stock-liste"></div>
-
-    <div class="actions" style="margin-top:8px">
-      <button class="btn-reset" onclick="resetStock()">✕ Reset stock</button>
-    </div>
-
+<!-- HEADER -->
+<header class="stock-header">
+  <div class="stock-header-left">
+    <a href="index.html" class="btn-back">‹ Caisse</a>
+    <span style="font-size:18px;font-weight:700">📦 Stock</span>
   </div>
+  <div class="header-right">
+    <button class="btn-icon" onclick="toggleTheme()" title="Mode sombre">🌙</button>
+  </div>
+</header>
 
-  <div class="toast" id="toast"></div>
+<!-- TABS -->
+<div class="tabs-bar">
+  <button class="tab-btn active" id="tab-btn-stock" onclick="switchTab('stock')">📦 Stock</button>
+  <button class="tab-btn" id="tab-btn-appro" onclick="switchTab('appro')">🛒 Appro</button>
+  <button class="tab-btn" id="tab-btn-bilan" onclick="switchTab('bilan')">📊 Bilan</button>
+</div>
 
-  <script src="stock.js"></script>
+<!-- TAB STOCK -->
+<div class="tab-panel active" id="tab-stock">
+  <div id="stock-vue"><div class="empty-state">Chargement…</div></div>
+</div>
+
+<!-- TAB APPRO -->
+<div class="tab-panel" id="tab-appro">
+  <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+    Renseignez pour chaque produit le stock de départ, les quantités achetées et le coût total d'achat.
+  </p>
+  <div id="appro-vue"></div>
+  <button class="btn-reset" onclick="resetStock()">🗑️ Réinitialiser le stock de la semaine</button>
+</div>
+
+<!-- TAB BILAN -->
+<div class="tab-panel" id="tab-bilan">
+  <div id="bilan-vue"><div class="empty-state">Chargement…</div></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="stock.js"></script>
 </body>
 </html>

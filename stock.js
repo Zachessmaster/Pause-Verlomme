@@ -1,206 +1,436 @@
-// ================================
-//   STOCK CAFET — JS v3 (Supabase)
-// ================================
+/* =====================================================
+   CAFET ROGER VERLOMME — Stock v7
+   Gestion stock · Appro · Bilan enrichi
+   ===================================================== */
 
-const SUPABASE_URL = "https://caadurhvfikairqkvzsn.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8";
+'use strict';
 
-const SEUIL_ALERTE = 10;
+/* ---------- SUPABASE CONFIG ---------- */
+const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';
 
-const produits = [
-  { nom: "Eau plate",      emoji: "💧", prix: 0.50 },
-  { nom: "Sirop",          emoji: "🥛", prix: 1.00 },
-  { nom: "Jus orange",     emoji: "🍊", prix: 0.50 },
-  { nom: "Jus pomme",      emoji: "🍎", prix: 0.50 },
-  { nom: "Jus multifruits",emoji: "🍹", prix: 0.50 },
-  { nom: "Caprisun",       emoji: "🧃", prix: 0.50 },
-  { nom: "Canette",        emoji: "🥤", prix: 1.00 },
-  { nom: "Barre céréales", emoji: "🌾", prix: 1.00 },
-  { nom: "Pitch",          emoji: "🍓", prix: 0.50 },
-  { nom: "Gâteau",         emoji: "🧁", prix: 0.50 },
-  { nom: "Kinder/Twix",   emoji: "🍫", prix: 1.00 },
-  { nom: "Cookie",         emoji: "🍪", prix: 1.00 },
-  { nom: "Pain choco",     emoji: "🥐", prix: 1.00 },
-  { nom: "Beignet",        emoji: "🍩", prix: 1.00 },
+/* ---------- PRODUITS (doit correspondre à caisse.js) ---------- */
+const PRODUITS = [
+  { nom: 'Eau',       emoji: '💧', prix:  50, cat: 'Boissons'  },
+  { nom: 'Jus',       emoji: '🍹', prix: 100, cat: 'Boissons'  },
+  { nom: 'Coca',      emoji: '🥤', prix: 150, cat: 'Boissons'  },
+  { nom: 'Ice Tea',   emoji: '🧋', prix: 150, cat: 'Boissons'  },
+  { nom: 'Twix',      emoji: '🍫', prix: 100, cat: 'Snacks'    },
+  { nom: 'Kinder',    emoji: '🍬', prix: 100, cat: 'Snacks'    },
+  { nom: 'Chips',     emoji: '🍟', prix:  50, cat: 'Snacks'    },
+  { nom: 'Bonbons',   emoji: '🍭', prix:  50, cat: 'Snacks'    },
+  { nom: 'Croissant', emoji: '🥐', prix: 100, cat: 'Vienno.'   },
+  { nom: 'Pain choc', emoji: '🍞', prix: 100, cat: 'Vienno.'   },
+  { nom: 'Muffin',    emoji: '🧁', prix: 150, cat: 'Vienno.'   },
+  { nom: 'Sandwich',  emoji: '🥪', prix: 300, cat: 'Sandwichs' },
+  { nom: 'Wraps',     emoji: '🌯', prix: 300, cat: 'Sandwichs' },
+  { nom: 'Salade',    emoji: '🥗', prix: 250, cat: 'Sandwichs' },
 ];
 
-let stockData  = {};
-let ventesData = {};
+/* =====================================================
+   HELPERS
+   ===================================================== */
+const SB = (path, opts = {}) =>
+  fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: opts.prefer || 'return=representation',
+      ...(opts.headers || {}),
+    },
+    ...opts,
+  }).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e)));
 
-// ---- UTILS ----
-function toast(msg) {
-  const el = document.getElementById("toast");
+const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+const $    = id => document.getElementById(id);
+
+function dateJour() {
+  return new Date().toISOString().slice(0, 10);
+}
+function semaine() {
+  const d = new Date();
+  const thu = new Date(d);
+  thu.setDate(d.getDate() + 4 - (d.getDay() || 7));
+  const y = thu.getFullYear();
+  const w = Math.ceil(((thu - new Date(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+
+let toastTimer;
+function toast(msg, dur = 2500) {
+  const el = $('toast');
   el.textContent = msg;
-  el.className = "toast show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.className = "toast", 3000);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
 }
 
-function getSemaine() {
-  const now  = new Date();
-  const start= new Date(now.getFullYear(), 0, 1);
-  const week = Math.ceil(((now - start) / 86400000 + start.getDay() + 1) / 7);
-  return `${now.getFullYear()}-W${String(week).padStart(2, "0")}`;
+/* =====================================================
+   DARK MODE
+   ===================================================== */
+function initTheme() {
+  const saved = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeBtn(saved);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeBtn(next);
+}
+function updateThemeBtn(theme) {
+  const btn = document.querySelector('.btn-icon');
+  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
 }
 
-// ---- API SUPABASE ----
-async function sbGet(table, params = "") {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`, {
-    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+/* =====================================================
+   TABS
+   ===================================================== */
+let ongletActif = 'stock';
+
+function switchTab(tab) {
+  ['stock', 'appro', 'bilan'].forEach(t => {
+    $('tab-' + t).classList.toggle('active', t === tab);
+    $('tab-btn-' + t).classList.toggle('active', t === tab);
   });
-  return res.json();
+  ongletActif = tab;
+  if (tab === 'stock')  afficherStockVue();
+  if (tab === 'appro')  afficherAppro();
+  if (tab === 'bilan')  afficherBilan();
 }
 
-async function sbPost(table, body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-    method: "POST",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY,
-      "Content-Type": "application/json",
-      "Prefer": "return=representation"
-    },
-    body: JSON.stringify(body)
+/* =====================================================
+   DONNÉES GLOBALES
+   ===================================================== */
+let stockRows  = [];   // lignes de la table stock pour cette semaine
+let ventesRows = [];   // toutes les ventes de la semaine
+
+async function chargerDonnees() {
+  const sem = semaine();
+  const [sr, vr] = await Promise.all([
+    SB(`stock?semaine=eq.${encodeURIComponent(sem)}&select=*`).catch(() => []),
+    SB(`ventes?select=produit,prix,created_at&created_at=gte.${lundi()}T00:00:00`).catch(() => []),
+  ]);
+  stockRows  = sr  || [];
+  ventesRows = vr || [];
+}
+
+function lundi() {
+  const d = new Date();
+  const diff = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - diff);
+  return d.toISOString().slice(0, 10);
+}
+
+function stockDeProduit(nom) {
+  return stockRows.find(r => r.produit === nom) || null;
+}
+
+/* =====================================================
+   TAB 1 — STOCK VUE
+   ===================================================== */
+async function afficherStockVue() {
+  $('stock-vue').innerHTML = '<div class="empty-state">Chargement…</div>';
+  await chargerDonnees();
+
+  // Ventes d'aujourd'hui par produit
+  const auj = dateJour();
+  const venduAuj = {};
+  ventesRows
+    .filter(v => (v.created_at || '').slice(0, 10) === auj)
+    .forEach(v => { venduAuj[v.produit] = (venduAuj[v.produit] || 0) + 1; });
+
+  // Grouper par catégorie
+  const cats = [...new Set(PRODUITS.map(p => p.cat))];
+  let html = '';
+
+  cats.forEach(cat => {
+    const prods = PRODUITS.filter(p => p.cat === cat);
+    let cartes = '';
+    prods.forEach(p => {
+      const r = stockDeProduit(p.nom);
+      const depart   = r ? (r.depart || 0) : 0;
+      const qteAchat = r ? (r.qte_achat || 0) : 0;
+      const total    = depart + qteAchat;
+      const venduSem = ventesRows.filter(v => v.produit === p.nom).length;
+      const reste    = Math.max(0, total - venduSem);
+      const restePct = total > 0 ? (reste / total * 100) : 0;
+      const classBarre = reste <= 0 ? 'low' : reste <= 2 ? 'mid' : 'ok';
+      const alerteTxt  = reste <= 0 ? '⚠️ Épuisé' : reste <= 2 ? '⚠️ Presque vide' : '';
+
+      cartes += `
+        <div class="stock-card">
+          <div class="sc-emoji">${p.emoji}</div>
+          <div class="sc-info">
+            <div class="sc-nom">${p.nom}</div>
+            <div class="sc-sub">Départ ${depart} · Acheté ${qteAchat} · Vendu ${venduSem}</div>
+            <div class="sc-bar-wrap"><div class="sc-bar ${classBarre}" style="width:${restePct.toFixed(0)}%"></div></div>
+            ${alerteTxt ? `<div class="sc-alert">${alerteTxt}</div>` : ''}
+          </div>
+          <div class="sc-right">
+            <div class="sc-qty">${reste}</div>
+            <div class="sc-unit">restants</div>
+          </div>
+        </div>`;
+    });
+
+    html += `
+      <div class="cat-block">
+        <div class="cat-header open" onclick="toggleCat(this)">
+          <span>${cat}</span>
+          <span class="cat-arrow">▾</span>
+        </div>
+        <div class="cat-grille ouvert">${cartes}</div>
+      </div>`;
   });
-  return res.json();
+
+  $('stock-vue').innerHTML = html;
 }
 
-async function sbPatch(table, id, body) {
-  await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
-    method: "PATCH",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
+function toggleCat(header) {
+  header.classList.toggle('open');
+  const grille = header.nextElementSibling;
+  grille.classList.toggle('ouvert');
+}
+
+/* =====================================================
+   TAB 2 — APPRO
+   ===================================================== */
+async function afficherAppro() {
+  if (!stockRows.length) await chargerDonnees();
+  const cats = [...new Set(PRODUITS.map(p => p.cat))];
+  let html = '';
+
+  cats.forEach(cat => {
+    const prods = PRODUITS.filter(p => p.cat === cat);
+    let champs = '';
+    prods.forEach(p => {
+      const r = stockDeProduit(p.nom);
+      champs += `
+        <div class="appro-block">
+          <div class="appro-header" onclick="toggleAppro(this)">
+            <span>${p.emoji}</span>
+            <span>${p.nom}</span>
+            <span style="margin-left:auto;color:var(--text3);font-weight:400">${eur(p.prix)} vente</span>
+          </div>
+          <div class="appro-fields" style="display:none">
+            <div class="field-row">
+              <label class="field-label">📦 Stock de départ (unités)</label>
+              <input type="number" inputmode="numeric" min="0" placeholder="0"
+                     id="dep_${p.nom}" value="${r ? r.depart : ''}">
+            </div>
+            <div class="field-row">
+              <label class="field-label">🛒 Quantité achetée (unités)</label>
+              <input type="number" inputmode="numeric" min="0" placeholder="0"
+                     id="qte_${p.nom}" value="${r ? r.qte_achat : ''}">
+            </div>
+            <div class="field-row">
+              <label class="field-label">💶 Coût total d'achat (€)</label>
+              <input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
+                     id="cout_${p.nom}" value="${r ? (r.montant / 100).toFixed(2) : ''}">
+            </div>
+            <button class="btn-valider" onclick="validerStock('${p.nom}')">✓ Enregistrer</button>
+          </div>
+        </div>`;
+    });
+
+    html += `<div style="margin-bottom:4px;font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;padding:12px 2px 4px">${cat}</div>${champs}`;
   });
+
+  $('appro-vue').innerHTML = html;
 }
 
-// ---- CHARGEMENT ----
-async function charger() {
-  const semaine = getSemaine();
-
-  // Stock de la semaine
-  const stock = await sbGet("stock", `semaine=eq.${semaine}`);
-  stockData = {};
-  stock.forEach(s => stockData[s.produit] = s);
-
-  // Ventes du jour (toutes sessions du jour)
-  const today    = new Date().toISOString().split("T")[0];
-  const sessions = await sbGet("sessions", `date=eq.${today}`);
-  ventesData     = {};
-  produits.forEach(p => ventesData[p.nom] = 0);
-
-  if (sessions.length > 0) {
-    const ids    = sessions.map(s => s.id).join(",");
-    const ventes = await sbGet("ventes", `session_id=in.(${ids})`);
-    ventes.forEach(v => ventesData[v.produit] = (ventesData[v.produit] || 0) + 1);
-  }
-
-  afficher();
+function toggleAppro(header) {
+  const fields = header.nextElementSibling;
+  const isOpen = fields.style.display !== 'none';
+  fields.style.display = isOpen ? 'none' : 'flex';
 }
 
-// ---- AFFICHAGE ----
-function afficher() {
-  const liste = document.getElementById("stock-liste");
-
-  liste.innerHTML = produits.map(p => {
-    const s        = stockData[p.nom] || {};
-    const depart   = s.depart    || 0;
-    const qteAchat = s.qte_achat || 0;
-    const montant  = (s.montant  || 0) / 100;
-    const vendu    = ventesData[p.nom] || 0;
-    const restant  = Math.max(0, depart - vendu);
-    const alerte   = restant <= SEUIL_ALERTE && depart > 0;
-    const pct      = depart > 0 ? Math.round((restant / depart) * 100) : 0;
-    const couleur  = restant <= SEUIL_ALERTE ? "var(--accent-red)" : "var(--accent-green)";
-
-    const prixRevient   = qteAchat > 0 ? montant / qteAchat : 0;
-    const margeUnitaire = p.prix - prixRevient;
-    const margeAffichee = prixRevient > 0
-      ? `<span class="stock-marge">Marge unitaire : <strong>${margeUnitaire >= 0 ? "+" : ""}${margeUnitaire.toFixed(2)} €</strong></span>`
-      : "";
-
-    return `
-      <div class="stock-card ${alerte ? "stock-alerte" : ""}">
-        <div class="stock-card-top">
-          <span class="stock-nom">${p.emoji} ${p.nom}</span>
-          <span class="stock-restant" style="color:${couleur}">${restant} restant${restant > 1 ? "s" : ""}</span>
-        </div>
-        <div class="stock-barre-wrap">
-          <div class="stock-barre" style="width:${pct}%; background:${couleur}"></div>
-        </div>
-        <div class="stock-detail">
-          <span>Départ : <strong>${depart}</strong></span>
-          <span>Vendu : <strong>${vendu}</strong></span>
-          ${alerte ? '<span class="stock-alerte-txt">⚠️ À réapprovisionner</span>' : ""}
-          ${margeAffichee}
-        </div>
-        <div class="stock-form" id="form-${p.nom.replace(/[\/ ]/g,'-')}">
-          <div class="stock-form-ligne">
-            <label>Qté de départ</label>
-            <input type="number" inputmode="numeric" min="0" step="1"
-              class="input-depart" placeholder="${depart || '0'}">
-          </div>
-          <div class="stock-form-ligne">
-            <label>Qté achetée</label>
-            <input type="number" inputmode="numeric" min="0" step="1"
-              class="input-qteachat" placeholder="${qteAchat || '0'}">
-          </div>
-          <div class="stock-form-ligne">
-            <label>Montant payé (€)</label>
-            <input type="number" inputmode="decimal" min="0" step="0.01"
-              class="input-montant" placeholder="${montant || '0.00'}">
-          </div>
-          <button class="btn-valider-stock" onclick="validerStock('${p.nom}')">✓ Valider</button>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-// ---- VALIDATION ----
 async function validerStock(nom) {
-  const id     = nom.replace(/[\/ ]/g, '-');
-  const form   = document.getElementById("form-" + id);
-  const depart = parseInt(form.querySelector(".input-depart").value);
-  const qte    = parseInt(form.querySelector(".input-qteachat").value);
-  const montant= parseFloat(form.querySelector(".input-montant").value);
+  const depart   = parseInt($('dep_' + nom).value)   || 0;
+  const qteAchat = parseInt($('qte_' + nom).value)   || 0;
+  const coutEur  = parseFloat($('cout_' + nom).value) || 0;
+  const montant  = Math.round(coutEur * 100);
+  const sem      = semaine();
 
-  if (isNaN(depart) || depart < 0)  { toast("Quantité de départ invalide"); return; }
-  if (isNaN(qte)    || qte < 0)     { toast("Quantité achetée invalide");   return; }
-  if (isNaN(montant)|| montant < 0) { toast("Montant invalide");             return; }
+  const existing = stockDeProduit(nom);
 
-  const semaine  = getSemaine();
-  const montantC = Math.round(montant * 100);
-  const existing = stockData[nom];
-
-  if (existing?.id) {
-    await sbPatch("stock", existing.id, { depart, qte_achat: qte, montant: montantC });
-  } else {
-    await sbPost("stock", { produit: nom, depart, qte_achat: qte, montant: montantC, semaine });
+  try {
+    if (existing) {
+      await SB(`stock?id=eq.${existing.id}`, {
+        method:  'PATCH',
+        prefer:  'return=minimal',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ depart, qte_achat: qteAchat, montant }),
+      });
+      existing.depart    = depart;
+      existing.qte_achat = qteAchat;
+      existing.montant   = montant;
+    } else {
+      const rows = await SB('stock', {
+        method: 'POST',
+        body: JSON.stringify({ produit: nom, depart, qte_achat: qteAchat, montant, semaine: sem }),
+      });
+      if (rows && rows[0]) stockRows.push(rows[0]);
+    }
+    toast('✅ ' + nom + ' enregistré');
+  } catch (e) {
+    console.error('Erreur stock :', e);
+    toast('⚠️ Erreur enregistrement');
   }
-
-  form.querySelectorAll("input").forEach(i => i.blur());
-  await charger();
-  toast("✅ " + nom + " validé !");
 }
 
-// ---- RESET ----
-async function resetStock() {
-  if (prompt("Code de réinitialisation :") !== "1234") return;
-  const semaine = getSemaine();
-  await fetch(`${SUPABASE_URL}/rest/v1/stock?semaine=eq.${semaine}`, {
-    method: "DELETE",
-    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+/* =====================================================
+   TAB 3 — BILAN enrichi
+   ===================================================== */
+async function afficherBilan() {
+  $('bilan-vue').innerHTML = '<div class="empty-state">Chargement…</div>';
+  await chargerDonnees();
+
+  // --- Calculs globaux ---
+  let caTotalCents   = 0;  // chiffre d'affaires (ventes)
+  let coutTotalCents = 0;  // coût d'achat
+  let nbVentes       = ventesRows.length;
+
+  const venduMap = {};  // { nom: { nb, ca } }
+  ventesRows.forEach(v => {
+    if (!venduMap[v.produit]) venduMap[v.produit] = { nb: 0, ca: 0 };
+    venduMap[v.produit].nb++;
+    venduMap[v.produit].ca += v.prix;
+    caTotalCents += v.prix;
   });
-  await charger();
-  toast("Stock remis à zéro");
+
+  stockRows.forEach(r => { coutTotalCents += r.montant || 0; });
+
+  const margeBruteCents = caTotalCents - coutTotalCents;
+  const txMarge = caTotalCents > 0 ? (margeBruteCents / caTotalCents * 100).toFixed(1) : '—';
+
+  // --- KPI summary ---
+  let html = `
+    <div class="bilan-summary">
+      <div class="bilan-kpi">
+        <div class="kpi-label">Chiffre d'affaires</div>
+        <div class="kpi-val accent">${eur(caTotalCents)}</div>
+      </div>
+      <div class="bilan-kpi">
+        <div class="kpi-label">Coût d'achat</div>
+        <div class="kpi-val orange">${eur(coutTotalCents)}</div>
+      </div>
+      <div class="bilan-kpi">
+        <div class="kpi-label">Marge brute</div>
+        <div class="kpi-val ${margeBruteCents >= 0 ? 'green' : ''}">${eur(margeBruteCents)}</div>
+      </div>
+      <div class="bilan-kpi">
+        <div class="kpi-label">Taux de marge</div>
+        <div class="kpi-val ${margeBruteCents >= 0 ? 'green' : ''}">${txMarge}${txMarge !== '—' ? ' %' : ''}</div>
+      </div>
+    </div>`;
+
+  // --- Tableau détaillé par produit ---
+  html += `
+    <div class="section-title" style="padding:4px 2px 8px">Détail par produit — semaine ${semaine()}</div>
+    <div class="bilan-wrap">
+      <table class="bilan-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Produit</th>
+            <th>Vendu</th>
+            <th>P. vente</th>
+            <th>P. achat</th>
+            <th>Marge u.</th>
+            <th>Bénéfice</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+  PRODUITS.forEach(p => {
+    const r         = stockDeProduit(p.nom);
+    const vendu     = (venduMap[p.nom] || {}).nb || 0;
+    const ca        = (venduMap[p.nom] || {}).ca || 0;
+    const qteAchat  = r ? (r.qte_achat || 0) : 0;
+    const montant   = r ? (r.montant   || 0) : 0;
+
+    // Prix d'achat unitaire (moyen)
+    const prixAchatUnit = qteAchat > 0 ? Math.round(montant / qteAchat) : 0;
+    const margeUnit     = p.prix - prixAchatUnit;
+    const benefice      = margeUnit * vendu;
+
+    // Afficher seulement si au moins qteAchat ou vendu > 0
+    if (qteAchat === 0 && vendu === 0) return;
+
+    const margeClasse = benefice >= 0 ? 'marge-pos' : 'marge-neg';
+
+    html += `
+      <tr>
+        <td class="emoji-col">${p.emoji}</td>
+        <td>${p.nom}</td>
+        <td>${vendu}</td>
+        <td>${eur(p.prix)}</td>
+        <td>${qteAchat > 0 ? eur(prixAchatUnit) : '—'}</td>
+        <td class="col-marge ${margeClasse}">${qteAchat > 0 ? (margeUnit >= 0 ? '+' : '') + eur(margeUnit) : '—'}</td>
+        <td class="col-marge ${margeClasse}">${qteAchat > 0 ? (benefice >= 0 ? '+' : '') + eur(benefice) : eur(ca)}</td>
+      </tr>`;
+  });
+
+  html += `
+        </tbody>
+        <tfoot>
+          <tr style="font-weight:700;border-top:2px solid var(--border)">
+            <td colspan="2">TOTAL</td>
+            <td>${nbVentes}</td>
+            <td>${eur(caTotalCents)}</td>
+            <td>${eur(coutTotalCents)}</td>
+            <td></td>
+            <td class="${margeBruteCents >= 0 ? 'marge-pos' : 'marge-neg'}">${(margeBruteCents >= 0 ? '+' : '') + eur(margeBruteCents)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>`;
+
+  // --- Note explicative ---
+  html += `
+    <div style="font-size:12px;color:var(--text3);margin-top:12px;line-height:1.5">
+      <strong>P. vente</strong> = prix affiché à la caisse ·
+      <strong>P. achat</strong> = coût total ÷ quantités achetées ·
+      <strong>Marge u.</strong> = vente − achat ·
+      <strong>Bénéfice</strong> = marge × quantité vendue
+    </div>`;
+
+  $('bilan-vue').innerHTML = html;
 }
 
-// ---- INIT ----
-document.getElementById("date-affichage").textContent =
-  new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+/* =====================================================
+   RESET STOCK
+   ===================================================== */
+async function resetStock() {
+  const pin = prompt('Code PIN administrateur (défaut : 1234) :');
+  if (pin !== '1234') { toast('Code incorrect'); return; }
+  if (!confirm(`Supprimer tout le stock de la semaine ${semaine()} ?`)) return;
 
-charger();
+  try {
+    await SB(`stock?semaine=eq.${encodeURIComponent(semaine())}`, {
+      method:  'DELETE',
+      prefer:  'return=minimal',
+      headers: { Prefer: 'return=minimal' },
+    });
+    stockRows = [];
+    toast('✅ Stock réinitialisé');
+    afficherStockVue();
+  } catch (e) {
+    console.error('Erreur reset :', e);
+    toast('⚠️ Erreur reset stock');
+  }
+}
+
+/* =====================================================
+   DÉMARRAGE
+   ===================================================== */
+document.addEventListener('DOMContentLoaded', async () => {
+  initTheme();
+  await chargerDonnees();
+  afficherStockVue();
+});

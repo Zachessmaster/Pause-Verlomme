@@ -1,357 +1,695 @@
-// ================================
-//   CAISSE CAFET — JS v5 (Supabase)
-// ================================
+/* =====================================================
+   CAFET ROGER VERLOMME — Caisse v7
+   PIN Login · Dark Mode · Supabase backend
+   ===================================================== */
 
-const SUPABASE_URL = "https://caadurhvfikairqkvzsn.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8";
+'use strict';
 
-const OBJECTIF = 50;
+/* ---------- SUPABASE CONFIG ---------- */
+const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';
 
-const produits = [
-  { nom: "Eau plate",      emoji: "💧", prix: 0.50 },
-  { nom: "Sirop",          emoji: "🥛", prix: 1.00 },
-  { nom: "Jus orange",     emoji: "🍊", prix: 0.50 },
-  { nom: "Jus pomme",      emoji: "🍎", prix: 0.50 },
-  { nom: "Jus multifruits",emoji: "🍹", prix: 0.50 },
-  { nom: "Caprisun",       emoji: "🧃", prix: 0.50 },
-  { nom: "Canette",        emoji: "🥤", prix: 1.00 },
-  { nom: "Barre céréales", emoji: "🌾", prix: 1.00 },
-  { nom: "Pitch",          emoji: "🍓", prix: 0.50 },
-  { nom: "Gâteau",         emoji: "🧁", prix: 0.50 },
-  { nom: "Kinder/Twix",   emoji: "🍫", prix: 1.00 },
-  { nom: "Cookie",         emoji: "🍪", prix: 1.00 },
-  { nom: "Pain choco",     emoji: "🥐", prix: 1.00 },
-  { nom: "Beignet",        emoji: "🍩", prix: 1.00 },
+/* ---------- UTILISATEURS (PIN simple) ----------
+   Pour ajouter / modifier un utilisateur, changer ici.
+   PIN à 4 chiffres. role: 'admin' ou 'eleve'.
+   IMPORTANT : changer les PINs avant la mise en prod !
+   ---------------------------------------------------- */
+const UTILISATEURS = [
+  { nom: 'Zach',    pin: '1234', role: 'admin',  emoji: '👨‍💼' },
+  { nom: 'Élève 1', pin: '2222', role: 'eleve',  emoji: '🎒' },
+  { nom: 'Élève 2', pin: '3333', role: 'eleve',  emoji: '📚' },
 ];
 
-// ---- ÉTAT ----
-let total          = 0;
-let historique     = [];
-let ventes         = {};
-let caisseInitiale = 0;
-let caisseReelle   = 0;
-let sessionId      = null;
+/* ---------- PRODUITS (prix en centimes) ---------- */
+const PRODUITS = [
+  { nom: 'Eau',       emoji: '💧', prix:  50, cat: 'Boissons'   },
+  { nom: 'Jus',       emoji: '🍹', prix: 100, cat: 'Boissons'   },
+  { nom: 'Coca',      emoji: '🥤', prix: 150, cat: 'Boissons'   },
+  { nom: 'Ice Tea',   emoji: '🧋', prix: 150, cat: 'Boissons'   },
+  { nom: 'Twix',      emoji: '🍫', prix: 100, cat: 'Snacks'     },
+  { nom: 'Kinder',    emoji: '🍬', prix: 100, cat: 'Snacks'     },
+  { nom: 'Chips',     emoji: '🍟', prix:  50, cat: 'Snacks'     },
+  { nom: 'Bonbons',   emoji: '🍭', prix:  50, cat: 'Snacks'     },
+  { nom: 'Croissant', emoji: '🥐', prix: 100, cat: 'Vienno.'    },
+  { nom: 'Pain choc', emoji: '🍞', prix: 100, cat: 'Vienno.'    },
+  { nom: 'Muffin',    emoji: '🧁', prix: 150, cat: 'Vienno.'    },
+  { nom: 'Sandwich',  emoji: '🥪', prix: 300, cat: 'Sandwichs'  },
+  { nom: 'Wraps',     emoji: '🌯', prix: 300, cat: 'Sandwichs'  },
+  { nom: 'Salade',    emoji: '🥗', prix: 250, cat: 'Sandwichs'  },
+];
 
-// ---- UTILS ----
-function formatter(centimes) {
-  return (centimes / 100).toFixed(2).replace(".", ",") + " €";
+/* =====================================================
+   HELPER SUPABASE
+   ===================================================== */
+const SB = (path, opts = {}) =>
+  fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: opts.prefer || 'return=representation',
+      ...(opts.headers || {}),
+    },
+    ...opts,
+  }).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e)));
+
+/* =====================================================
+   UTILS
+   ===================================================== */
+const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
+const $    = id => document.getElementById(id);
+const show = id => $(id).classList.remove('hidden');
+const hide = id => $(id).classList.add('hidden');
+
+function dateJour() {
+  return new Date().toISOString().slice(0, 10);
+}
+function semaine() {
+  const d = new Date();
+  const thu = new Date(d);
+  thu.setDate(d.getDate() + 4 - (d.getDay() || 7));
+  const y = thu.getFullYear();
+  const w = Math.ceil(((thu - new Date(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+function periode() {
+  return new Date().getHours() < 12 ? 'matin' : 'aprem';
 }
 
-function toast(msg) {
-  const el = document.getElementById("toast");
+let toastTimer;
+function toast(msg, dur = 2000) {
+  const el = $('toast');
   el.textContent = msg;
-  el.className = "toast show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.className = "toast", 2400);
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
 }
 
-// ---- API SUPABASE ----
-async function sbGet(table, params = "") {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${params}`, {
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY
-    }
-  });
-  return res.json();
+/* =====================================================
+   DARK MODE
+   ===================================================== */
+function initTheme() {
+  const saved = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeBtn(saved);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeBtn(next);
+}
+function updateThemeBtn(theme) {
+  const btn = document.querySelector('.btn-icon');
+  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
 }
 
-async function sbPost(table, body) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-    method: "POST",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY,
-      "Content-Type": "application/json",
-      "Prefer": "return=representation"
-    },
-    body: JSON.stringify(body)
-  });
-  return res.json();
-}
+/* =====================================================
+   AUTHENTIFICATION PIN
+   ===================================================== */
+let pinBuffer   = '';
+let userEnCours = null;   // { nom, role, emoji }
+let userActif   = null;   // utilisateur connecté
 
-async function sbPatch(table, id, body) {
-  await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
-    method: "PATCH",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
-  });
-}
-
-async function sbDelete(table, id) {
-  await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
-    method: "DELETE",
-    headers: {
-      "apikey": SUPABASE_KEY,
-      "Authorization": "Bearer " + SUPABASE_KEY
-    }
+function initLogin() {
+  const list = $('user-list');
+  list.innerHTML = '';
+  UTILISATEURS.forEach(u => {
+    const btn = document.createElement('button');
+    btn.className = 'user-btn';
+    btn.innerHTML = `
+      <div class="user-avatar">${u.emoji}</div>
+      <div class="user-info">
+        <div class="user-name">${u.nom}</div>
+        <div class="user-role">${u.role === 'admin' ? 'Gestionnaire' : 'Élève'}</div>
+      </div>
+      <div class="user-arrow">›</div>`;
+    btn.onclick = () => choisirUtilisateur(u);
+    list.appendChild(btn);
   });
 }
 
-// ---- SESSION ----
-async function chargerOuCreerSession() {
-  const today = new Date().toISOString().split("T")[0];
-  const heure = new Date().getHours()
-  const periode = heure < 12 ? "matin" : "aprem";
-  const data = await sbGet("sessions", `date=eq.${today}&periode=eq.${periode}&order=id.desc&limit=1`);
+function choisirUtilisateur(u) {
+  userEnCours = u;
+  pinBuffer   = '';
+  $('pin-nom').textContent = u.nom;
+  $('pin-error').textContent = '';
+  $('user-list').style.display = 'none';
+  $('pin-section').style.display = 'flex';
+  majDots();
+}
 
-  if (data.length > 0) {
-    // Session existante
-    const s    = data[0];
-    sessionId      = s.id;
-    caisseInitiale = s.caisse_initiale || 0;
-    caisseReelle   = s.caisse_reelle   || 0;
-    total          = s.total_ventes    || 0;
+function annulerLogin() {
+  userEnCours = null;
+  pinBuffer   = '';
+  majDots();
+  $('pin-section').style.display = 'none';
+  $('user-list').style.display   = 'flex';
+}
 
-    // Charger les ventes de la session
-    const ventesData = await sbGet("ventes", `session_id=eq.${sessionId}&order=id.asc`);
-    historique = ventesData.map(v => ({
-      id: v.id, nom: v.produit, emoji: v.emoji,
-      prix: v.prix / 100, heure: v.heure
-    }));
-    ventes = {};
-    produits.forEach(p => ventes[p.nom] = 0);
-    historique.forEach(h => ventes[h.nom] = (ventes[h.nom] || 0) + 1);
-
-  } else {
-    // Nouvelle session
-    const res = await sbPost("sessions", { date: today, periode, caisse_initiale: 0, caisse_reelle: 0, total_ventes: 0 });
-    sessionId  = res[0].id;
-    ventes     = {};
-    produits.forEach(p => ventes[p.nom] = 0);
+function pinKey(chiffre) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += String(chiffre);
+  majDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(validerPin, 120);
   }
+}
 
-  // Pré-remplir champs caisse
-  if (caisseInitiale > 0) document.getElementById("input-debut").value = (caisseInitiale / 100).toFixed(2);
-  if (caisseReelle   > 0) document.getElementById("input-fin").value   = (caisseReelle   / 100).toFixed(2);
+function pinRetour() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  majDots();
+  $('pin-error').textContent = '';
+}
 
-  afficher();
-  const badgeEl = document.getElementById("session-badge");
-  if (badgeEl) badgeEl.textContent = periode === "matin" ? "🌅 Session du matin" : "🌆 Session de l'après-midi";
-  toast("Session du " + new Date().toLocaleDateString("fr-FR") + " chargée");
+function majDots() {
+  const dots = $('pin-dots').querySelectorAll('span');
+  dots.forEach((s, i) => {
+    s.classList.toggle('filled', i < pinBuffer.length);
+    s.classList.remove('shake');
+  });
+}
+
+async function validerPin() {
+  if (!userEnCours) return;
+  if (pinBuffer === userEnCours.pin) {
+    // Bon PIN → connexion
+    userActif   = { ...userEnCours };
+    pinBuffer   = '';
+    hide('screen-login');
+    show('screen-caisse');
+    $('header-user').textContent = userActif.emoji + ' ' + userActif.nom;
+    await initCaisse();
+  } else {
+    // Mauvais PIN → animation d'erreur
+    const dots = $('pin-dots').querySelectorAll('span');
+    dots.forEach(s => { s.classList.remove('filled'); s.classList.add('shake'); });
+    $('pin-error').textContent = 'Code incorrect, réessayez';
+    setTimeout(() => {
+      pinBuffer = '';
+      majDots();
+    }, 600);
+  }
+}
+
+function logout() {
+  if (!confirm('Se déconnecter ?')) return;
+  userActif = null;
+  sessionId = null;
+  historique = [];
+  hide('screen-caisse');
+  show('screen-login');
+  annulerLogin();
+}
+
+/* =====================================================
+   ÉTAT DE LA CAISSE
+   ===================================================== */
+let sessionId  = null;
+let totalCents = 0;
+let historique = [];   // ventes en mémoire (pour annulation)
+let stockReste = {};   // { nom: qte_restante }
+
+/* =====================================================
+   CAISSE — INIT
+   ===================================================== */
+async function initCaisse() {
+  afficherBadge();
+  demarrerHorloge();
+  chargerProduits();
+  await chargerStock();
+  await chargerOuCreerSession();
+  chargerJournal();
+  calculerEcart();
+  document.getElementById('input-fin').addEventListener('input', calculerEcart);
+  document.getElementById('input-debut').addEventListener('input', calculerEcart);
+}
+
+/* ---------- Horloge + badge ---------- */
+function afficherBadge() {
+  const p = periode();
+  const badge = $('session-badge');
+  badge.textContent = p === 'matin' ? '🌅 Matin' : '🌆 Après-midi';
+  badge.className = 'header-badge ' + (p === 'matin' ? 'badge-matin' : 'badge-aprem');
+}
+function demarrerHorloge() {
+  // Pas d'horloge visible pour simplifier le header
+}
+
+/* =====================================================
+   STOCK — chargement
+   ===================================================== */
+async function chargerStock() {
+  try {
+    const sem = semaine();
+    const rows = await SB(`stock?semaine=eq.${encodeURIComponent(sem)}&select=produit,depart,qte_achat`);
+    const ventesAuj = await SB(`ventes?select=produit&created_at=gte.${dateJour()}T00:00:00`);
+
+    const venduMap = {};
+    ventesAuj.forEach(v => { venduMap[v.produit] = (venduMap[v.produit] || 0) + 1; });
+
+    stockReste = {};
+    rows.forEach(r => {
+      const total = (r.depart || 0) + (r.qte_achat || 0);
+      const vendu = venduMap[r.produit] || 0;
+      stockReste[r.produit] = Math.max(0, total - vendu);
+    });
+  } catch (e) {
+    console.warn('Stock non chargé :', e);
+    stockReste = {};
+  }
+}
+
+/* =====================================================
+   PRODUITS — grille
+   ===================================================== */
+function chargerProduits() {
+  const grid = $('buttons');
+  grid.innerHTML = '';
+  PRODUITS.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'prod-btn';
+    btn.id = 'btn-' + p.nom;
+    const qte = stockReste[p.nom];
+    const aStock = qte !== undefined;
+    const épuisé = aStock && qte <= 0;
+    if (épuisé) btn.classList.add('out-of-stock');
+
+    let stockBadge = '';
+    if (aStock) {
+      const cls = qte <= 0 ? 'out' : qte <= 2 ? 'low' : '';
+      stockBadge = `<span class="prod-stock ${cls}">${qte <= 0 ? '✕' : qte}</span>`;
+    }
+    btn.innerHTML = `
+      ${stockBadge}
+      <span class="prod-emoji">${p.emoji}</span>
+      <span class="prod-nom">${p.nom}</span>
+      <span class="prod-prix">${eur(p.prix)}</span>`;
+    btn.onclick = () => ajouter(p);
+    grid.appendChild(btn);
+  });
+}
+
+function majBoutonStock(nom) {
+  const btn = $('btn-' + nom);
+  if (!btn) return;
+  const qte = stockReste[nom];
+  const aStock = qte !== undefined;
+  btn.classList.toggle('out-of-stock', aStock && qte <= 0);
+  const badge = btn.querySelector('.prod-stock');
+  if (badge) {
+    const cls = qte <= 0 ? 'out' : qte <= 2 ? 'low' : '';
+    badge.className = 'prod-stock ' + cls;
+    badge.textContent = qte <= 0 ? '✕' : qte;
+  }
+}
+
+/* =====================================================
+   SESSION Supabase
+   ===================================================== */
+async function chargerOuCreerSession() {
+  const dat = dateJour();
+  const per = periode();
+  try {
+    const rows = await SB(`sessions?date=eq.${dat}&periode=eq.${per}&order=created_at.desc&limit=1`);
+    if (rows && rows.length > 0) {
+      const s = rows[0];
+      sessionId  = s.id;
+      totalCents = s.total_ventes || 0;
+      const initVal = s.caisse_initiale || 0;
+      $('input-debut').value = initVal ? (initVal / 100).toFixed(2) : '';
+      majAffichage();
+    } else {
+      // Pas de session → attendre que l'utilisateur entre la caisse de départ
+      sessionId = null;
+    }
+  } catch (e) {
+    console.error('Erreur chargement session :', e);
+    toast('⚠️ Connexion perdue');
+  }
+}
+
+async function creerSession(initCentimes) {
+  const dat = dateJour();
+  const per = periode();
+  try {
+    const rows = await SB('sessions', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: dat,
+        periode: per,
+        caisse_initiale: initCentimes,
+        caisse_reelle:   initCentimes,
+        total_ventes:    0,
+        user_nom:        userActif ? userActif.nom : 'inconnu',
+      }),
+    });
+    if (rows && rows[0]) {
+      sessionId  = rows[0].id;
+      totalCents = 0;
+      majAffichage();
+      toast('✅ Session démarrée !');
+    }
+  } catch (e) {
+    console.error('Erreur création session :', e);
+    toast('⚠️ Erreur création session');
+  }
 }
 
 async function majSession() {
   if (!sessionId) return;
-  await sbPatch("sessions", sessionId, {
-    caisse_initiale: caisseInitiale,
-    caisse_reelle:   caisseReelle,
-    total_ventes:    total
-  });
+  const finVal = parseFloat($('input-fin').value) || 0;
+  try {
+    await SB(`sessions?id=eq.${sessionId}`, {
+      method:  'PATCH',
+      prefer:  'return=minimal',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        total_ventes:  totalCents,
+        caisse_reelle: Math.round(finVal * 100),
+      }),
+    });
+  } catch (e) {
+    console.warn('Erreur maj session :', e);
+  }
 }
 
-// ---- AFFICHAGE ----
-function afficher() {
-  document.getElementById("total-display").textContent = formatter(total);
-  document.getElementById("nb-ventes").textContent = historique.length;
-
-  const pct = Math.min(100, Math.round((total / (OBJECTIF * 100)) * 100));
-  document.getElementById("prog-bar").style.width = pct + "%";
-  document.getElementById("prog-label").textContent =
-    "Objectif : " + formatter(total) + " / " + OBJECTIF.toFixed(2).replace(".", ",") + " €";
-
-  document.getElementById("btn-undo").disabled = historique.length === 0;
-
-  // Journal
-  const journal = document.getElementById("journal-list");
-  const recents = [...historique].reverse().slice(0, 5);
-  if (recents.length === 0) {
-    journal.innerHTML = '<div class="vide">Aucune vente pour l\'instant</div>';
-  } else {
-    journal.innerHTML = recents.map(h =>
-      `<div class="journal-item">
-        <span>${h.emoji} ${h.nom}</span>
-        <span class="heure">${h.heure} — ${formatter(Math.round(h.prix * 100))}</span>
-      </div>`
-    ).join("");
-  }
-
-  // Bilan de caisse
-  const ecartBox = document.getElementById("ecart-box");
-  if (caisseInitiale > 0 && caisseReelle > 0) {
-    const attendu = caisseInitiale + total;
-    const ecart   = caisseReelle - attendu;
-    const classe  = ecart > 0 ? "ecart-positif" : ecart < 0 ? "ecart-negatif" : "ecart-neutre";
-    const signe   = ecart > 0 ? "+" : "";
-    document.getElementById("ecart-contenu").innerHTML = `
-      <div class="bilan-ligne"><span class="bilan-label">Caisse de départ</span><span>${formatter(caisseInitiale)}</span></div>
-      <div class="bilan-ligne"><span class="bilan-label">Total des ventes</span><span>${formatter(total)}</span></div>
-      <div class="bilan-ligne"><span class="bilan-label">Caisse attendue</span><span>${formatter(attendu)}</span></div>
-      <div class="bilan-ligne"><span class="bilan-label">Caisse réelle</span><span>${formatter(caisseReelle)}</span></div>
-      <div class="bilan-ligne"><span class="bilan-label">Écart</span><span class="${classe}">${signe}${formatter(ecart)}</span></div>
-    `;
-    ecartBox.style.display = "block";
-  } else {
-    ecartBox.style.display = "none";
-  }
-
-  // Stats par produit
-  const statsEl = document.getElementById("stats");
-  statsEl.innerHTML = produits.map(p => {
-    const q = ventes[p.nom] || 0;
-    const t = formatter(q * Math.round(p.prix * 100));
-    return `<div class="stat-card">
-      <div class="s-nom">${p.emoji} ${p.nom}</div>
-      <div class="s-val">${q} vendu${q > 1 ? "s" : ""}</div>
-      <div class="s-total">= ${t}</div>
-    </div>`;
-  }).join("");
-
-  produits.forEach(p => {
-    const btn = document.getElementById("btn-" + p.nom);
-    if (btn) {
-      const q = ventes[p.nom] || 0;
-      btn.querySelector(".count").textContent = q + "x vendu" + (q > 1 ? "s" : "");
-    }
-  });
+/* =====================================================
+   CAISSE DE DÉPART
+   ===================================================== */
+function validerCaisseDepart() {
+  // Appelé si l'utilisateur veut démarrer sans session existante
+  const val = parseFloat($('input-debut').value);
+  if (isNaN(val) || val < 0) { toast('⚠️ Montant invalide'); return; }
+  creerSession(Math.round(val * 100));
 }
 
-// ---- ACTIONS ----
+/* =====================================================
+   VENTE
+   ===================================================== */
 async function ajouter(p) {
-  const centimes = Math.round(p.prix * 100);
-  const heure    = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (!sessionId) {
+    toast('⚠️ Entrez d\'abord la caisse de départ !');
+    $('input-debut').focus();
+    return;
+  }
+  // Ripple visuel
+  const btn = $('btn-' + p.nom);
+  if (btn) {
+    const r = document.createElement('div');
+    r.className = 'prod-ripple';
+    btn.appendChild(r);
+    setTimeout(() => r.remove(), 350);
+  }
 
-  total += centimes;
-  ventes[p.nom] = (ventes[p.nom] || 0) + 1;
+  // Mise à jour locale immédiate (UX fluide)
+  totalCents += p.prix;
+  if (stockReste[p.nom] !== undefined) {
+    stockReste[p.nom] = Math.max(0, stockReste[p.nom] - 1);
+    majBoutonStock(p.nom);
+  }
+  const heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const entree = { nom: p.nom, emoji: p.emoji, prix: p.prix, heure };
+  historique.push(entree);
 
-  // Sauvegarder dans Supabase
-  const res = await sbPost("ventes", {
-    session_id: sessionId,
-    produit: p.nom,
-    emoji: p.emoji,
-    prix: centimes,
-    heure
-  });
+  majAffichage();
+  ajouterJournalItem(entree, true);
 
-  historique.push({ id: res[0].id, nom: p.nom, emoji: p.emoji, prix: p.prix, heure });
-  await majSession();
-  afficher();
-  if (total === Math.round(OBJECTIF * 100)) toast("🎯 Objectif atteint !");
+  // Envoi Supabase
+  try {
+    const rows = await SB('ventes', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: sessionId,
+        produit:    p.nom,
+        emoji:      p.emoji,
+        prix:       p.prix,
+        heure,
+        user_nom:   userActif ? userActif.nom : 'inconnu',
+      }),
+    });
+    if (rows && rows[0]) historique[historique.length - 1].id = rows[0].id;
+    await majSession();
+  } catch (e) {
+    console.error('Erreur vente :', e);
+    toast('⚠️ Erreur réseau');
+  }
 }
 
+/* =====================================================
+   ANNULATION
+   ===================================================== */
 async function annuler() {
   if (!historique.length) return;
-  const last = historique.pop();
-  total = Math.max(0, total - Math.round(last.prix * 100));
-  ventes[last.nom] = Math.max(0, (ventes[last.nom] || 1) - 1);
-
-  if (last.id) await sbDelete("ventes", last.id);
-  await majSession();
-  afficher();
-  toast("Annulé : " + last.nom);
-}
-
-async function reset() {
-  if (prompt("Code de réinitialisation :") !== "1234") return;
-
-  // Supprimer toutes les ventes de la session
-  if (sessionId) {
-    await fetch(`${SUPABASE_URL}/rest/v1/ventes?session_id=eq.${sessionId}`, {
-      method: "DELETE",
-      headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
-    });
-    await sbPatch("sessions", sessionId, { caisse_initiale: 0, caisse_reelle: 0, total_ventes: 0 });
+  const dernier = historique.pop();
+  totalCents -= dernier.prix;
+  if (stockReste[dernier.nom] !== undefined) {
+    stockReste[dernier.nom]++;
+    majBoutonStock(dernier.nom);
   }
+  majAffichage();
+  chargerJournal();
 
-  total = 0; historique = []; ventes = {};
-  caisseInitiale = 0; caisseReelle = 0;
-  produits.forEach(p => ventes[p.nom] = 0);
-  document.getElementById("input-debut").value = "";
-  document.getElementById("input-fin").value = "";
-  afficher();
-  toast("Caisse remise à zéro");
+  if (dernier.id) {
+    try {
+      await SB(`ventes?id=eq.${dernier.id}`, {
+        method:  'DELETE',
+        prefer:  'return=minimal',
+        headers: { Prefer: 'return=minimal' },
+      });
+      await majSession();
+      toast('↩ Vente annulée');
+    } catch (e) {
+      console.error('Erreur annulation :', e);
+      toast('⚠️ Erreur annulation');
+    }
+  } else {
+    toast('↩ Annulé (local)');
+  }
 }
 
-// ---- CAISSE DE DÉPART / FIN ----
-document.getElementById("input-debut").addEventListener("change", async (e) => {
-  const n = parseFloat(e.target.value);
-  if (isNaN(n) || n < 0) { toast("Montant invalide"); return; }
-  caisseInitiale = Math.round(n * 100);
-  e.target.blur();
-  await majSession();
-  afficher();
-  toast("✅ C'est parti ! Tu peux commencer les ventes.");
-});
+/* =====================================================
+   CLÔTURE
+   ===================================================== */
+async function cloturerSession() {
+  if (!sessionId) { toast('Aucune session active'); return; }
 
-document.getElementById("input-fin").addEventListener("change", async (e) => {
-  const n = parseFloat(e.target.value);
-  if (isNaN(n) || n < 0) { toast("Montant invalide"); return; }
-  caisseReelle = Math.round(n * 100);
-  e.target.blur();
-  await majSession();
-  afficher();
-  toast("✅ Caisse de fin enregistrée, consulte le bilan ci-dessous.");
-});
+  // Charger le résumé des ventes
+  let ventes = [];
+  try {
+    ventes = await SB(`ventes?session_id=eq.${sessionId}&select=produit,emoji,prix`);
+  } catch (e) { ventes = [...historique]; }
 
-// ---- EXPORT ----
-async function exporter() {
-  const date  = new Date().toLocaleDateString("fr-FR");
-  const stock = await sbGet("stock", "order=id.desc");
-  const stockMap = {};
-  stock.forEach(s => { if (!stockMap[s.produit]) stockMap[s.produit] = s; });
+  const nbVentes = ventes.length;
+  const totalEur = eur(totalCents);
 
-  let lignes = ["Heure;Produit;Prix (€)"];
-  historique.forEach(h => lignes.push(`${h.heure};${h.nom};${h.prix.toFixed(2)}`));
-
-  lignes.push("");
-  lignes.push("Produit;Qté vendue;Prix vente;Prix achat unitaire;Marge unitaire;Total ventes;Marge totale");
-  produits.forEach(p => {
-    const q          = ventes[p.nom] || 0;
-    const totalVente = ((q * Math.round(p.prix * 100)) / 100).toFixed(2);
-    const s          = stockMap[p.nom] || {};
-    const prixAchat  = s.qte_achat > 0 ? (s.montant / 100 / s.qte_achat).toFixed(2) : "N/A";
-    const margeUnit  = s.qte_achat > 0 ? (p.prix - s.montant / 100 / s.qte_achat).toFixed(2) : "N/A";
-    const margeTotale= s.qte_achat > 0 ? ((p.prix - s.montant / 100 / s.qte_achat) * q).toFixed(2) : "N/A";
-    lignes.push(`${p.nom};${q};${p.prix.toFixed(2)};${prixAchat};${margeUnit};${totalVente};${margeTotale}`);
+  // Résumé par produit
+  const compteMap = {};
+  ventes.forEach(v => {
+    if (!compteMap[v.produit]) compteMap[v.produit] = { emoji: v.emoji, nb: 0, total: 0 };
+    compteMap[v.produit].nb++;
+    compteMap[v.produit].total += v.prix;
   });
 
-  lignes.push("");
-  lignes.push("Bilan de caisse");
-  lignes.push(`Caisse de départ;${(caisseInitiale / 100).toFixed(2)}`);
-  lignes.push(`Total ventes;${(total / 100).toFixed(2)}`);
-  lignes.push(`Caisse attendue;${((caisseInitiale + total) / 100).toFixed(2)}`);
-  lignes.push(`Caisse réelle;${(caisseReelle / 100).toFixed(2)}`);
-  lignes.push(`Écart;${((caisseReelle - caisseInitiale - total) / 100).toFixed(2)}`);
-  lignes.push(`Date;${date}`);
+  const initVal = parseFloat($('input-debut').value) || 0;
+  const finVal  = parseFloat($('input-fin').value)   || 0;
+  const ecartC  = Math.round((finVal - initVal) * 100) - totalCents;
 
-  const blob = new Blob(["\uFEFF" + lignes.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const a    = document.createElement("a");
-  a.href     = URL.createObjectURL(blob);
-  a.download = "caisse_" + date.replace(/\//g, "-") + ".csv";
-  a.click();
-  toast("Export téléchargé");
+  let lignes = `
+    <div class="modal-row"><span class="label">🧾 Ventes</span><span class="value">${nbVentes}</span></div>
+    <div class="modal-row"><span class="label">💰 Total</span><span class="value">${totalEur}</span></div>
+    <div class="modal-row"><span class="label">🏦 Caisse départ</span><span class="value">${eur(Math.round(initVal * 100))}</span></div>
+    <div class="modal-row"><span class="label">📊 Écart</span><span class="value" style="color:${ecartC === 0 ? 'var(--green)' : 'var(--red)'">${ecartC >= 0 ? '+' : ''}${eur(ecartC)}</span></div>
+    <div class="modal-row" style="margin-top:8px"><span class="label" style="font-weight:600">Détail produits</span></div>`;
+
+  Object.entries(compteMap).forEach(([nom, d]) => {
+    lignes += `<div class="modal-row"><span class="label">${d.emoji} ${nom} ×${d.nb}</span><span class="value">${eur(d.total)}</span></div>`;
+  });
+
+  $('modal-body').innerHTML = lignes;
+  $('modal-cloture').classList.remove('hidden');
 }
 
-// ---- INIT ----
-const container = document.getElementById("buttons");
-produits.forEach(p => {
-  const btn = document.createElement("div");
-  btn.className = "prod-btn";
-  btn.id = "btn-" + p.nom;
-  btn.innerHTML = `
-    <div class="nom">${p.emoji} ${p.nom}</div>
-    <div class="prix">${p.prix.toFixed(2).replace(".", ",")} €</div>
-    <div class="count">0x vendu</div>
-  `;
-  btn.onclick = () => {
-    btn.classList.add("flash");
-    setTimeout(() => btn.classList.remove("flash"), 200);
-    ajouter(p);
-  };
-  container.appendChild(btn);
+function fermerModal() {
+  $('modal-cloture').classList.add('hidden');
+}
+
+async function confirmerReset() {
+  fermerModal();
+  if (!sessionId) return;
+  try {
+    // Supprimer les ventes de la session
+    await SB(`ventes?session_id=eq.${sessionId}`, {
+      method:  'DELETE',
+      prefer:  'return=minimal',
+      headers: { Prefer: 'return=minimal' },
+    });
+    // Remettre la session à zéro
+    await SB(`sessions?id=eq.${sessionId}`, {
+      method:  'PATCH',
+      prefer:  'return=minimal',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ total_ventes: 0, caisse_reelle: 0, caisse_initiale: 0 }),
+    });
+    // Reset local
+    sessionId  = null;
+    totalCents = 0;
+    historique = [];
+    $('input-debut').value = '';
+    $('input-fin').value   = '';
+    $('ecart-box').style.display = 'none';
+    majAffichage();
+    chargerJournal();
+    await chargerStock();
+    chargerProduits();
+    toast('✅ Session clôturée');
+  } catch (e) {
+    console.error('Erreur clôture :', e);
+    toast('⚠️ Erreur clôture');
+  }
+}
+
+/* =====================================================
+   AFFICHAGE
+   ===================================================== */
+function majAffichage() {
+  $('total-display').textContent  = eur(totalCents);
+  $('nb-ventes').textContent      = historique.length;
+  $('btn-undo').disabled          = historique.length === 0;
+
+  // Progress bar (objectif 50 €)
+  const pct = Math.min(100, (totalCents / 5000) * 100);
+  $('prog-bar').style.width   = pct + '%';
+  $('prog-label').textContent = `${eur(totalCents)} / 50,00 €`;
+
+  majStats();
+}
+
+function majStats() {
+  const compteMap = {};
+  historique.forEach(v => {
+    compteMap[v.nom] = (compteMap[v.nom] || 0) + 1;
+  });
+  const total = historique.length;
+  if (total === 0) {
+    $('stats-section').style.display = 'none';
+    return;
+  }
+  $('stats-section').style.display = '';
+  const sorted = Object.entries(compteMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('stats').innerHTML = sorted.map(([nom, nb]) => `
+    <div class="stat-item">
+      <span class="stat-label">${nom}</span>
+      <div class="stat-bar-wrap"><div class="stat-bar" style="width:${(nb / total * 100).toFixed(0)}%"></div></div>
+      <span class="stat-val">${nb}</span>
+    </div>`).join('');
+}
+
+/* =====================================================
+   JOURNAL
+   ===================================================== */
+async function chargerJournal() {
+  const list = $('journal-list');
+  if (!sessionId) {
+    list.innerHTML = '<div class="empty-state">Aucune vente pour l\'instant</div>';
+    return;
+  }
+  try {
+    const ventes = await SB(`ventes?session_id=eq.${sessionId}&order=created_at.desc&limit=15&select=produit,emoji,prix,heure`);
+    if (!ventes.length) {
+      list.innerHTML = '<div class="empty-state">Aucune vente pour l\'instant</div>';
+      return;
+    }
+    list.innerHTML = ventes.map(v => journalHTML(v)).join('');
+  } catch (e) {
+    // Fallback local
+    list.innerHTML = [...historique].reverse().slice(0, 15).map(v => journalHTML(v)).join('');
+  }
+}
+
+function journalHTML(v) {
+  return `<div class="journal-item">
+    <span class="journal-emoji">${v.emoji}</span>
+    <div class="journal-info">
+      <div class="journal-nom">${v.produit || v.nom}</div>
+      <div class="journal-heure">${v.heure || '—'}</div>
+    </div>
+    <span class="journal-prix">${eur(v.prix)}</span>
+  </div>`;
+}
+
+function ajouterJournalItem(v, enTete = false) {
+  const list = $('journal-list');
+  const vide = list.querySelector('.empty-state');
+  if (vide) vide.remove();
+  const el = document.createElement('div');
+  el.innerHTML = journalHTML(v);
+  const item = el.firstElementChild;
+  if (enTete) list.prepend(item);
+  else list.appendChild(item);
+  // Garder max 15 items
+  while (list.children.length > 15) list.lastChild.remove();
+}
+
+/* =====================================================
+   ÉCART DE CAISSE
+   ===================================================== */
+function calculerEcart() {
+  const debut = parseFloat($('input-debut').value) || 0;
+  const fin   = parseFloat($('input-fin').value)   || 0;
+  if (!$('input-fin').value) {
+    $('ecart-box').style.display = 'none';
+    return;
+  }
+  const ecartC = Math.round((fin - debut) * 100) - totalCents;
+  $('ecart-box').style.display = 'flex';
+  $('ecart-val').textContent   = (ecartC >= 0 ? '+' : '') + eur(ecartC);
+  $('ecart-val').className     = 'ecart-val ' + (ecartC === 0 ? 'ecart-ok' : 'ecart-err');
+  majSession();
+}
+
+/* =====================================================
+   EXPORT CSV
+   ===================================================== */
+async function exporter() {
+  if (!sessionId) { toast('Aucune session à exporter'); return; }
+  try {
+    const ventes = await SB(`ventes?session_id=eq.${sessionId}&order=created_at.asc&select=produit,emoji,prix,heure,created_at`);
+    if (!ventes.length) { toast('Aucune vente'); return; }
+
+    const bom = '﻿';
+    const header = 'Heure,Produit,Prix (€)\n';
+    const lignes = ventes.map(v => `${v.heure},"${v.produit}",${(v.prix / 100).toFixed(2)}`).join('\n');
+    const total  = `\nTOTAL,,${(totalCents / 100).toFixed(2)}`;
+    const csv    = bom + header + lignes + total;
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `cafet_${dateJour()}_${periode()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('📥 Export téléchargé');
+  } catch (e) {
+    console.error('Export :', e);
+    toast('⚠️ Erreur export');
+  }
+}
+
+/* =====================================================
+   DÉMARRAGE
+   ===================================================== */
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  initLogin();
+  // Entrée PIN par clavier physique (optionnel)
+  document.addEventListener('keydown', e => {
+    const sc = $('pin-section');
+    if (!sc || sc.style.display === 'none') return;
+    if (e.key >= '0' && e.key <= '9') pinKey(parseInt(e.key));
+    if (e.key === 'Backspace') pinRetour();
+    if (e.key === 'Escape') annulerLogin();
+  });
 });
-
-function majDateHeure() {
-  const maintenant = new Date();
-  const date  = maintenant.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const heure = maintenant.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  document.getElementById("date-heure").textContent = date + " — " + heure;
-}
-majDateHeure();
-setInterval(majDateHeure, 1000);
-
-chargerOuCreerSession();
