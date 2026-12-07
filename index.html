@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Cafet Roger Verlomme</title>
+  <title>Pause Verlomme</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
@@ -15,8 +15,10 @@
 <!-- ========== ÉCRAN LOGIN ========== -->
 <div class="screen" id="screen-login">
   <div class="login-wrap">
-    <div class="login-logo">☕</div>
-    <div class="login-title">Cafet Roger Verlomme</div>
+    <div class="login-logo">
+      <img src="logo.svg" alt="Pause Verlomme" class="login-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+      <span class="login-logo-fallback" style="display:none">☕</span>
+    </div>
     <div class="login-sub">Qui êtes-vous ?</div>
 
     <div class="user-list" id="user-list">
@@ -55,7 +57,7 @@
   <!-- HEADER -->
   <header class="header">
     <div class="header-left">
-      <div class="header-title">☕ Cafet</div>
+      <div class="header-title">☕ Pause Verlomme</div>
       <div class="header-badge" id="session-badge">—</div>
     </div>
     <div class="header-right">

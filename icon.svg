@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="gP" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5a623"/>
+      <stop offset="100%" stop-color="#e08d0a"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect width="192" height="192" rx="38"/>
+    </clipPath>
+  </defs>
+
+  <!-- Fond arrondi bleu nuit -->
+  <rect width="192" height="192" rx="38" fill="#1a2340"/>
+
+  <!-- Plateau -->
+  <ellipse cx="96" cy="142" rx="68" ry="14" fill="url(#gP)"/>
+
+  <!-- Assiette -->
+  <ellipse cx="68" cy="128" rx="28" ry="7" fill="#f8f6f1" opacity="0.2"/>
+  <ellipse cx="68" cy="126" rx="20" ry="5" fill="#f8f6f1" opacity="0.12"/>
+
+  <!-- Fourchette -->
+  <line x1="58" y1="100" x2="58" y2="126" stroke="#f5a623" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="65" y1="100" x2="65" y2="126" stroke="#f5a623" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="72" y1="100" x2="72" y2="126" stroke="#f5a623" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="58" y1="112" x2="72" y2="112" stroke="#f5a623" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Tasse -->
+  <rect x="92" y="102" width="36" height="28" rx="6" fill="#f8f6f1" opacity="0.93"/>
+  <rect x="95" y="105" width="30" height="22" rx="5" fill="#1a2340" opacity="0.28"/>
+  <!-- Anse -->
+  <path d="M128 108 Q142 112 142 116 Q142 124 128 128" stroke="#f8f6f1" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.88"/>
+  <!-- Soucoupe -->
+  <ellipse cx="110" cy="132" rx="22" ry="5" fill="#f8f6f1" opacity="0.5"/>
+  <!-- Vapeur -->
+  <path d="M101 98 Q103 90 101 83" stroke="#7cb88a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M110 96 Q112 88 110 81" stroke="#7cb88a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M119 98 Q121 90 119 83" stroke="#7cb88a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- P V en superposition discrète en bas -->
+  <text x="96" y="174" font-family="'Nunito','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="17" fill="#f8f6f1" text-anchor="middle" letter-spacing="3" opacity="0.55">PAUSE</text>
+</svg>
