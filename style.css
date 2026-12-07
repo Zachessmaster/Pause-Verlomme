@@ -832,6 +832,151 @@ a { text-decoration: none; color: inherit; }
 .btn-reset:active { background: var(--red); color: white; }
 
 /* =====================================================
+   ADMIN
+   ===================================================== */
+.btn-add-fab {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  margin-bottom: 12px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.15s;
+  letter-spacing: 0.01em;
+}
+.btn-add-fab:active { opacity: 0.85; }
+
+.admin-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: var(--shadow);
+}
+.admin-item:active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(0.98);
+}
+.admin-item-left { display: flex; align-items: center; gap: 12px; flex: 1; }
+.admin-emoji { font-size: 28px; }
+.admin-info { flex: 1; }
+.admin-nom { font-size: 15px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.admin-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+.admin-arrow { color: var(--text3); font-size: 20px; }
+
+.badge-admin {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 20px;
+  letter-spacing: 0.03em;
+}
+.badge-off {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  background: var(--red-soft);
+  color: var(--red);
+  border-radius: 20px;
+}
+
+/* Toggle switch */
+.toggle-switch { position: relative; display: inline-block; width: 44px; height: 26px; flex-shrink: 0; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 100px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.toggle-track::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.toggle-switch input:checked + .toggle-track { background: var(--accent); }
+.toggle-switch input:checked + .toggle-track::before { transform: translateX(18px); }
+
+/* Select field */
+.select-field {
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xs);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  font-family: inherit;
+  transition: border-color 0.15s;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7194' fill='none' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+.select-field:focus { outline: none; border-color: var(--accent); }
+
+/* Bouton delete dans modal */
+.btn-delete {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  background: none;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.btn-delete:active { background: var(--red-soft); border-color: var(--red); }
+
+/* Lien admin dans le header caisse */
+.btn-nav-admin {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 7px 11px;
+  font-size: 14px;
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.btn-nav-admin:active { background: var(--border); }
+
+/* =====================================================
    UTILS
    ===================================================== */
 .sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0; }

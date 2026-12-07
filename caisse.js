@@ -9,33 +9,20 @@
 const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';
 
-/* ---------- UTILISATEURS (PIN simple) ----------
-   Pour ajouter / modifier un utilisateur, changer ici.
-   PIN à 4 chiffres. role: 'admin' ou 'eleve'.
-   IMPORTANT : changer les PINs avant la mise en prod !
-   ---------------------------------------------------- */
-const UTILISATEURS = [
-  { nom: 'Zach',    pin: '1234', role: 'admin',  emoji: '👨‍💼' },
-  { nom: 'Élève 1', pin: '2222', role: 'eleve',  emoji: '🎒' },
-  { nom: 'Élève 2', pin: '3333', role: 'eleve',  emoji: '📚' },
-];
+/* ---------- DONNÉES DYNAMIQUES (chargées depuis Supabase) ----------
+   Modifiables sans toucher au code, via le panneau admin (/admin.html)
+   -------------------------------------------------------------------- */
+let UTILISATEURS = [];  // chargés depuis la table 'users'
+let PRODUITS     = [];  // chargés depuis la table 'produits'
 
-/* ---------- PRODUITS (prix en centimes) ---------- */
-const PRODUITS = [
-  { nom: 'Eau',       emoji: '💧', prix:  50, cat: 'Boissons'   },
-  { nom: 'Jus',       emoji: '🍹', prix: 100, cat: 'Boissons'   },
-  { nom: 'Coca',      emoji: '🥤', prix: 150, cat: 'Boissons'   },
-  { nom: 'Ice Tea',   emoji: '🧋', prix: 150, cat: 'Boissons'   },
-  { nom: 'Twix',      emoji: '🍫', prix: 100, cat: 'Snacks'     },
-  { nom: 'Kinder',    emoji: '🍬', prix: 100, cat: 'Snacks'     },
-  { nom: 'Chips',     emoji: '🍟', prix:  50, cat: 'Snacks'     },
-  { nom: 'Bonbons',   emoji: '🍭', prix:  50, cat: 'Snacks'     },
-  { nom: 'Croissant', emoji: '🥐', prix: 100, cat: 'Vienno.'    },
-  { nom: 'Pain choc', emoji: '🍞', prix: 100, cat: 'Vienno.'    },
-  { nom: 'Muffin',    emoji: '🧁', prix: 150, cat: 'Vienno.'    },
-  { nom: 'Sandwich',  emoji: '🥪', prix: 300, cat: 'Sandwichs'  },
-  { nom: 'Wraps',     emoji: '🌯', prix: 300, cat: 'Sandwichs'  },
-  { nom: 'Salade',    emoji: '🥗', prix: 250, cat: 'Sandwichs'  },
+/* Fallback si Supabase indisponible */
+const UTILISATEURS_FALLBACK = [
+  { nom: 'Zach',    pin: '1234', role: 'admin', emoji: '👨‍💼' },
+];
+const PRODUITS_FALLBACK = [
+  { nom: 'Eau',    emoji: '💧', prix:  50, cat: 'Boissons' },
+  { nom: 'Coca',   emoji: '🥤', prix: 150, cat: 'Boissons' },
+  { nom: 'Chips',  emoji: '🍟', prix:  50, cat: 'Snacks'   },
 ];
 
 /* =====================================================
@@ -180,6 +167,9 @@ async function validerPin() {
     hide('screen-login');
     show('screen-caisse');
     $('header-user').textContent = userActif.emoji + ' ' + userActif.nom;
+    // Bouton admin visible uniquement pour les admins
+    const btnAdmin = $('btn-admin');
+    if (btnAdmin) btnAdmin.style.display = userActif.role === 'admin' ? '' : 'none';
     await initCaisse();
   } else {
     // Mauvais PIN → animation d'erreur
@@ -500,7 +490,7 @@ async function cloturerSession() {
     <div class="modal-row"><span class="label">🧾 Ventes</span><span class="value">${nbVentes}</span></div>
     <div class="modal-row"><span class="label">💰 Total</span><span class="value">${totalEur}</span></div>
     <div class="modal-row"><span class="label">🏦 Caisse départ</span><span class="value">${eur(Math.round(initVal * 100))}</span></div>
-    <div class="modal-row"><span class="label">📊 Écart</span><span class="value" style="color:${ecartC === 0 ? 'var(--green)' : 'var(--red)'">${ecartC >= 0 ? '+' : ''}${eur(ecartC)}</span></div>
+    <div class="modal-row"><span class="label">📊 Écart</span><span class="value" style="color:${ecartC === 0 ? 'var(--green)' : 'var(--red)'}">${ecartC >= 0 ? '+' : ''}${eur(ecartC)}</span></div>
     <div class="modal-row" style="margin-top:8px"><span class="label" style="font-weight:600">Détail produits</span></div>`;
 
   Object.entries(compteMap).forEach(([nom, d]) => {
@@ -679,10 +669,30 @@ async function exporter() {
 }
 
 /* =====================================================
+   CHARGEMENT DYNAMIQUE UTILISATEURS + PRODUITS
+   ===================================================== */
+async function chargerConfig() {
+  try {
+    const [users, prods] = await Promise.all([
+      SB('users?actif=eq.true&order=id.asc&select=nom,pin,role,emoji'),
+      SB('produits?actif=eq.true&order=ordre.asc,id.asc&select=nom,emoji,prix,cat'),
+    ]);
+    UTILISATEURS = users.length  ? users : UTILISATEURS_FALLBACK;
+    PRODUITS     = prods.length  ? prods : PRODUITS_FALLBACK;
+  } catch (e) {
+    console.warn('Config Supabase indisponible, fallback local :', e);
+    UTILISATEURS = UTILISATEURS_FALLBACK;
+    PRODUITS     = PRODUITS_FALLBACK;
+  }
+}
+
+/* =====================================================
    DÉMARRAGE
    ===================================================== */
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
+  // Charger users + produits depuis Supabase avant d'afficher le login
+  await chargerConfig();
   initLogin();
   // Entrée PIN par clavier physique (optionnel)
   document.addEventListener('keydown', e => {

@@ -9,23 +9,8 @@
 const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';
 
-/* ---------- PRODUITS (doit correspondre à caisse.js) ---------- */
-const PRODUITS = [
-  { nom: 'Eau',       emoji: '💧', prix:  50, cat: 'Boissons'  },
-  { nom: 'Jus',       emoji: '🍹', prix: 100, cat: 'Boissons'  },
-  { nom: 'Coca',      emoji: '🥤', prix: 150, cat: 'Boissons'  },
-  { nom: 'Ice Tea',   emoji: '🧋', prix: 150, cat: 'Boissons'  },
-  { nom: 'Twix',      emoji: '🍫', prix: 100, cat: 'Snacks'    },
-  { nom: 'Kinder',    emoji: '🍬', prix: 100, cat: 'Snacks'    },
-  { nom: 'Chips',     emoji: '🍟', prix:  50, cat: 'Snacks'    },
-  { nom: 'Bonbons',   emoji: '🍭', prix:  50, cat: 'Snacks'    },
-  { nom: 'Croissant', emoji: '🥐', prix: 100, cat: 'Vienno.'   },
-  { nom: 'Pain choc', emoji: '🍞', prix: 100, cat: 'Vienno.'   },
-  { nom: 'Muffin',    emoji: '🧁', prix: 150, cat: 'Vienno.'   },
-  { nom: 'Sandwich',  emoji: '🥪', prix: 300, cat: 'Sandwichs' },
-  { nom: 'Wraps',     emoji: '🌯', prix: 300, cat: 'Sandwichs' },
-  { nom: 'Salade',    emoji: '🥗', prix: 250, cat: 'Sandwichs' },
-];
+/* ---------- PRODUITS — chargés dynamiquement depuis Supabase ---------- */
+let PRODUITS = [];
 
 /* =====================================================
    HELPERS
@@ -427,10 +412,27 @@ async function resetStock() {
 }
 
 /* =====================================================
+   CHARGEMENT PRODUITS DEPUIS SUPABASE
+   ===================================================== */
+async function chargerProduitsSB() {
+  try {
+    PRODUITS = await SB('produits?actif=eq.true&order=ordre.asc,id.asc&select=nom,emoji,prix,cat');
+  } catch {
+    // Fallback si Supabase indisponible
+    PRODUITS = [
+      { nom: 'Eau',    emoji: '💧', prix:  50, cat: 'Boissons' },
+      { nom: 'Coca',   emoji: '🥤', prix: 150, cat: 'Boissons' },
+      { nom: 'Chips',  emoji: '🍟', prix:  50, cat: 'Snacks'   },
+    ];
+  }
+}
+
+/* =====================================================
    DÉMARRAGE
    ===================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
+  await chargerProduitsSB();
   await chargerDonnees();
   afficherStockVue();
 });
