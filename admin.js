@@ -11,17 +11,21 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 /* =====================================================
    HELPERS
    ===================================================== */
-const SB = (path, opts = {}) =>
-  fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+const SB = (path, opts = {}) => {
+  const { prefer, headers: extraHeaders, ...rest } = opts;
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
       'Content-Type': 'application/json',
-      Prefer: opts.prefer || 'return=representation',
-      ...(opts.headers || {}),
+      Prefer: prefer || (extraHeaders && extraHeaders.Prefer) || 'return=representation',
     },
-    ...opts,
-  }).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e)));
+    ...rest,
+  }).then(r => {
+    if (r.status === 204 || r.headers.get('content-length') === '0') return {};
+    return r.ok ? r.json() : r.json().then(e => Promise.reject(e));
+  });
+};
 
 const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
 const $    = id => document.getElementById(id);
@@ -199,7 +203,7 @@ async function sauvegarderProduit() {
     if (id) {
       await SB(`produits?id=eq.${id}`, {
         method:  'PATCH',
-        headers: { Prefer: 'return=minimal' },
+        prefer:  'return=minimal',
         body: JSON.stringify(payload),
       });
       toast('✅ Produit modifié');
@@ -227,7 +231,7 @@ async function supprimerProduit() {
   try {
     await SB(`produits?id=eq.${id}`, {
       method:  'DELETE',
-      headers: { Prefer: 'return=minimal' },
+      prefer:  'return=minimal',
     });
     fermerModalProduit();
     await chargerProduits();
@@ -308,7 +312,7 @@ async function sauvegarderUser() {
     if (id) {
       await SB(`users?id=eq.${id}`, {
         method:  'PATCH',
-        headers: { Prefer: 'return=minimal' },
+        prefer:  'return=minimal',
         body: JSON.stringify(payload),
       });
       toast('✅ Utilisateur modifié');
@@ -337,7 +341,7 @@ async function supprimerUser() {
   try {
     await SB(`users?id=eq.${id}`, {
       method:  'DELETE',
-      headers: { Prefer: 'return=minimal' },
+      prefer:  'return=minimal',
     });
     fermerModalUser();
     await chargerUsers();
@@ -380,8 +384,8 @@ async function purgerBase() {
   const conf = prompt('Tapez PURGER pour confirmer la suppression de toutes les ventes et sessions :');
   if (conf !== 'PURGER') { toast('Annulé'); return; }
   try {
-    await SB('ventes?id=gt.0',   { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-    await SB('sessions?id=gt.0', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    await SB('ventes?id=gt.0',   { method: 'DELETE', prefer: 'return=minimal' });
+    await SB('sessions?id=gt.0', { method: 'DELETE', prefer: 'return=minimal' });
     toast('✅ Base purgée');
   } catch (e) {
     console.error(e);
