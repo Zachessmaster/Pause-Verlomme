@@ -28,17 +28,21 @@ const PRODUITS_FALLBACK = [
 /* =====================================================
    HELPER SUPABASE
    ===================================================== */
-const SB = (path, opts = {}) =>
-  fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+const SB = (path, opts = {}) => {
+  const { prefer, headers: extraHeaders, ...rest } = opts;
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
       'Content-Type': 'application/json',
-      Prefer: opts.prefer || 'return=representation',
-      ...(opts.headers || {}),
+      Prefer: prefer || 'return=representation',
     },
-    ...opts,
-  }).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e)));
+    ...rest,
+  }).then(r => {
+    if (r.status === 204 || r.headers.get('content-length') === '0') return {};
+    return r.ok ? r.json() : r.json().then(e => Promise.reject(e));
+  });
+};
 
 /* =====================================================
    UTILS
@@ -365,7 +369,7 @@ async function majSession() {
     await SB(`sessions?id=eq.${sessionId}`, {
       method:  'PATCH',
       prefer:  'return=minimal',
-      headers: { Prefer: 'return=minimal' },
+
       body: JSON.stringify({
         total_ventes:  totalCents,
         caisse_reelle: Math.round(finVal * 100),
@@ -457,7 +461,7 @@ async function annuler() {
       await SB(`ventes?id=eq.${dernier.id}`, {
         method:  'DELETE',
         prefer:  'return=minimal',
-        headers: { Prefer: 'return=minimal' },
+  
       });
       await majSession();
       toast('↩ Vente annulée');
@@ -524,13 +528,13 @@ async function confirmerReset() {
     await SB(`ventes?session_id=eq.${sessionId}`, {
       method:  'DELETE',
       prefer:  'return=minimal',
-      headers: { Prefer: 'return=minimal' },
+
     });
     // Remettre la session à zéro
     await SB(`sessions?id=eq.${sessionId}`, {
       method:  'PATCH',
       prefer:  'return=minimal',
-      headers: { Prefer: 'return=minimal' },
+
       body: JSON.stringify({ total_ventes: 0, caisse_reelle: 0, caisse_initiale: 0 }),
     });
     // Reset local
