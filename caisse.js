@@ -214,6 +214,18 @@ async function initCaisse() {
   calculerEcart();
   document.getElementById('input-fin').addEventListener('input', calculerEcart);
   document.getElementById('input-debut').addEventListener('input', calculerEcart);
+
+  // Valider la caisse de départ quand l'utilisateur quitte le champ ou appuie sur Entrée
+  const inputDebut = document.getElementById('input-debut');
+  inputDebut.addEventListener('blur', () => {
+    if (!sessionId && inputDebut.value !== '') validerCaisseDepart();
+  });
+  inputDebut.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !sessionId && inputDebut.value !== '') {
+      e.preventDefault();
+      validerCaisseDepart();
+    }
+  });
 }
 
 /* ---------- Horloge + badge ---------- */
