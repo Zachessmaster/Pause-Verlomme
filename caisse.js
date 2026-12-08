@@ -344,7 +344,6 @@ async function creerSession(initCentimes) {
         caisse_initiale: initCentimes,
         caisse_reelle:   initCentimes,
         total_ventes:    0,
-        user_nom:        userActif ? userActif.nom : 'inconnu',
       }),
     });
     if (rows && rows[0]) {
