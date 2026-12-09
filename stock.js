@@ -33,6 +33,8 @@ const SB = (path, opts = {}) => {
 
 const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
 const $    = id => document.getElementById(id);
+// Échappe un texte pour l'insérer dans du HTML / un attribut (noms avec ' & " ...)
+const esc  = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 function dateJour() {
   return new Date().toISOString().slice(0, 10);
@@ -154,7 +156,7 @@ async function afficherStockVue() {
         <div class="stock-card">
           <div class="sc-emoji">${p.emoji}</div>
           <div class="sc-info">
-            <div class="sc-nom">${p.nom}</div>
+            <div class="sc-nom">${esc(p.nom)}</div>
             <div class="sc-sub">Départ ${depart} · Acheté ${qteAchat} · Vendu ${venduSem}</div>
             <div class="sc-bar-wrap"><div class="sc-bar ${classBarre}" style="width:${restePct.toFixed(0)}%"></div></div>
             ${alerteTxt ? `<div class="sc-alert">${alerteTxt}</div>` : ''}
@@ -202,26 +204,26 @@ async function afficherAppro() {
         <div class="appro-block">
           <div class="appro-header" onclick="toggleAppro(this)">
             <span>${p.emoji}</span>
-            <span>${p.nom}</span>
+            <span>${esc(p.nom)}</span>
             <span style="margin-left:auto;color:var(--text3);font-weight:400">${eur(p.prix)} vente</span>
           </div>
           <div class="appro-fields" style="display:none">
             <div class="field-row">
               <label class="field-label">📦 Stock de départ (unités)</label>
               <input type="number" inputmode="numeric" min="0" placeholder="0"
-                     id="dep_${p.nom}" value="${r ? r.depart : ''}">
+                     id="dep_${esc(p.nom)}" value="${r ? r.depart : ''}">
             </div>
             <div class="field-row">
               <label class="field-label">🛒 Quantité achetée (unités)</label>
               <input type="number" inputmode="numeric" min="0" placeholder="0"
-                     id="qte_${p.nom}" value="${r ? r.qte_achat : ''}">
+                     id="qte_${esc(p.nom)}" value="${r ? r.qte_achat : ''}">
             </div>
             <div class="field-row">
               <label class="field-label">💶 Coût total d'achat (€)</label>
               <input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"
-                     id="cout_${p.nom}" value="${r ? (r.montant / 100).toFixed(2) : ''}">
+                     id="cout_${esc(p.nom)}" value="${r ? (r.montant / 100).toFixed(2) : ''}">
             </div>
-            <button class="btn-valider" onclick="validerStock('${p.nom}')">✓ Enregistrer</button>
+            <button class="btn-valider" data-nom="${esc(p.nom)}" onclick="validerStock(this.dataset.nom)">✓ Enregistrer</button>
           </div>
         </div>`;
     });
@@ -356,7 +358,7 @@ async function afficherBilan() {
     html += `
       <tr>
         <td class="emoji-col">${p.emoji}</td>
-        <td>${p.nom}</td>
+        <td>${esc(p.nom)}</td>
         <td>${vendu}</td>
         <td>${eur(p.prix)}</td>
         <td>${qteAchat > 0 ? eur(prixAchatUnit) : '—'}</td>

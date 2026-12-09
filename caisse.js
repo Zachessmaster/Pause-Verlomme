@@ -63,6 +63,11 @@ function semaine() {
   const w = Math.ceil(((thu - new Date(y, 0, 1)) / 86400000 + 1) / 7);
   return `${y}-W${String(w).padStart(2, '0')}`;
 }
+function lundi() {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
 function periode() {
   return new Date().getHours() < 12 ? 'matin' : 'aprem';
 }
@@ -216,18 +221,24 @@ async function initCaisse() {
   await chargerOuCreerSession();
   chargerJournal();
   calculerEcart();
-  document.getElementById('input-fin').addEventListener('input', calculerEcart);
-  document.getElementById('input-debut').addEventListener('input', calculerEcart);
+  brancherChampsCaisse();
+}
 
-  // Valider la caisse de départ quand l'utilisateur quitte le champ ou appuie sur Entrée
+let champsCaisseBranches = false;
+function brancherChampsCaisse() {
+  if (champsCaisseBranches) return;   // évite les doublons après déconnexion/reconnexion
+  champsCaisseBranches = true;
+  document.getElementById('input-fin').addEventListener('input', calculerEcart);
   const inputDebut = document.getElementById('input-debut');
+  inputDebut.addEventListener('input', calculerEcart);
+  // Valider la caisse de départ quand l'utilisateur quitte le champ ou appuie sur Entrée
   inputDebut.addEventListener('blur', () => {
     if (!sessionId && inputDebut.value !== '') validerCaisseDepart();
   });
   inputDebut.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !sessionId && inputDebut.value !== '') {
       e.preventDefault();
-      validerCaisseDepart();
+      inputDebut.blur();   // un seul déclencheur : le blur
     }
   });
 }
@@ -250,7 +261,7 @@ async function chargerStock() {
   try {
     const sem = semaine();
     const rows = await SB(`stock?semaine=eq.${encodeURIComponent(sem)}&select=produit,depart,qte_achat`);
-    const ventesAuj = await SB(`ventes?select=produit&created_at=gte.${dateJour()}T00:00:00`);
+    const ventesAuj = await SB(`ventes?select=produit&created_at=gte.${lundi()}T00:00:00`);
 
     const venduMap = {};
     ventesAuj.forEach(v => { venduMap[v.produit] = (venduMap[v.produit] || 0) + 1; });
@@ -325,6 +336,7 @@ async function chargerOuCreerSession() {
       totalCents = s.total_ventes || 0;
       const initVal = s.caisse_initiale || 0;
       $('input-debut').value = initVal ? (initVal / 100).toFixed(2) : '';
+      $('input-fin').value   = s.caisse_reelle ? (s.caisse_reelle / 100).toFixed(2) : '';
       majAffichage();
     } else {
       // Pas de session → attendre que l'utilisateur entre la caisse de départ
@@ -336,7 +348,10 @@ async function chargerOuCreerSession() {
   }
 }
 
+let creationEnCours = false;
 async function creerSession(initCentimes) {
+  if (creationEnCours || sessionId) return;   // évite les sessions en double
+  creationEnCours = true;
   const dat = dateJour();
   const per = periode();
   try {
@@ -346,7 +361,7 @@ async function creerSession(initCentimes) {
         date: dat,
         periode: per,
         caisse_initiale: initCentimes,
-        caisse_reelle:   initCentimes,
+        caisse_reelle:   0,
         total_ventes:    0,
       }),
     });
@@ -359,11 +374,19 @@ async function creerSession(initCentimes) {
   } catch (e) {
     console.error('Erreur création session :', e);
     toast('⚠️ Erreur création session');
+  } finally {
+    creationEnCours = false;
   }
 }
 
+let majSessionTimer;
+function majSessionDiffere() {
+  clearTimeout(majSessionTimer);
+  majSessionTimer = setTimeout(majSession, 600);
+}
 async function majSession() {
   if (!sessionId) return;
+  const debutVal = parseFloat($('input-debut').value) || 0;
   const finVal = parseFloat($('input-fin').value) || 0;
   try {
     await SB(`sessions?id=eq.${sessionId}`, {
@@ -371,8 +394,9 @@ async function majSession() {
       prefer:  'return=minimal',
 
       body: JSON.stringify({
-        total_ventes:  totalCents,
-        caisse_reelle: Math.round(finVal * 100),
+        total_ventes:    totalCents,
+        caisse_initiale: Math.round(debutVal * 100),
+        caisse_reelle:   Math.round(finVal * 100),
       }),
     });
   } catch (e) {
@@ -434,7 +458,7 @@ async function ajouter(p) {
         user_nom:   userActif ? userActif.nom : 'inconnu',
       }),
     });
-    if (rows && rows[0]) historique[historique.length - 1].id = rows[0].id;
+    if (rows && rows[0]) entree.id = rows[0].id;
     await majSession();
   } catch (e) {
     console.error('Erreur vente :', e);
@@ -643,6 +667,7 @@ function ajouterJournalItem(v, enTete = false) {
 function calculerEcart() {
   const debut = parseFloat($('input-debut').value) || 0;
   const fin   = parseFloat($('input-fin').value)   || 0;
+  majSessionDiffere();
   if (!$('input-fin').value) {
     $('ecart-box').style.display = 'none';
     return;
@@ -651,7 +676,6 @@ function calculerEcart() {
   $('ecart-box').style.display = 'flex';
   $('ecart-val').textContent   = (ecartC >= 0 ? '+' : '') + eur(ecartC);
   $('ecart-val').className     = 'ecart-val ' + (ecartC === 0 ? 'ecart-ok' : 'ecart-err');
-  majSession();
 }
 
 /* =====================================================
