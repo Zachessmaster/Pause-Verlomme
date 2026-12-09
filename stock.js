@@ -15,17 +15,21 @@ let PRODUITS = [];
 /* =====================================================
    HELPERS
    ===================================================== */
-const SB = (path, opts = {}) =>
-  fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+const SB = (path, opts = {}) => {
+  const { prefer, headers: extraHeaders, ...rest } = opts;
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
       Authorization: `Bearer ${SUPABASE_KEY}`,
       'Content-Type': 'application/json',
-      Prefer: opts.prefer || 'return=representation',
-      ...(opts.headers || {}),
+      Prefer: prefer || 'return=representation',
     },
-    ...opts,
-  }).then(r => r.ok ? r.json() : r.json().then(e => Promise.reject(e)));
+    ...rest,
+  }).then(r => {
+    if (r.status === 204 || r.headers.get('content-length') === '0') return {};
+    return r.ok ? r.json() : r.json().then(e => Promise.reject(e));
+  });
+};
 
 const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
 const $    = id => document.getElementById(id);
@@ -248,7 +252,7 @@ async function validerStock(nom) {
       await SB(`stock?id=eq.${existing.id}`, {
         method:  'PATCH',
         prefer:  'return=minimal',
-        headers: { Prefer: 'return=minimal' },
+
         body: JSON.stringify({ depart, qte_achat: qteAchat, montant }),
       });
       existing.depart    = depart;
@@ -400,7 +404,7 @@ async function resetStock() {
     await SB(`stock?semaine=eq.${encodeURIComponent(semaine())}`, {
       method:  'DELETE',
       prefer:  'return=minimal',
-      headers: { Prefer: 'return=minimal' },
+
     });
     stockRows = [];
     toast('✅ Stock réinitialisé');
