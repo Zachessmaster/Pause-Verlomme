@@ -217,6 +217,7 @@ function logout() {
   if (!confirm('Se déconnecter ?')) return;
   userActif = null;
   sessionId = null;
+  departEnregistre = null;
   historique = [];
   hide('screen-caisse');
   show('screen-login');
@@ -227,6 +228,7 @@ function logout() {
    ÉTAT DE LA CAISSE
    ===================================================== */
 let sessionId  = null;
+let departEnregistre = null;   // caisse de départ enregistrée en base (centimes), null = pas de session
 let totalCents = 0;
 let historique = [];   // ventes en mémoire (pour annulation)
 let stockReste = {};   // { nom: qte_restante }
@@ -251,15 +253,12 @@ function brancherChampsCaisse() {
   champsCaisseBranches = true;
   document.getElementById('input-fin').addEventListener('input', calculerEcart);
   const inputDebut = document.getElementById('input-debut');
-  inputDebut.addEventListener('input', calculerEcart);
-  // Valider la caisse de départ quand l'utilisateur quitte le champ ou appuie sur Entrée
-  inputDebut.addEventListener('blur', () => {
-    if (!sessionId && inputDebut.value !== '') validerCaisseDepart();
-  });
+  inputDebut.addEventListener('input', () => { calculerEcart(); majBoutonDepart(); });
+  // Entrée = même action que le bouton « Valider » / « Mettre à jour »
   inputDebut.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !sessionId && inputDebut.value !== '') {
+    if (e.key === 'Enter' && inputDebut.value !== '') {
       e.preventDefault();
-      inputDebut.blur();   // un seul déclencheur : le blur
+      if (!$('btn-depart').disabled) validerCaisseDepart();
     }
   });
 }
@@ -361,17 +360,20 @@ async function chargerOuCreerSession() {
         totalCents = historique.reduce((t, x) => t + x.prix, 0);
       } catch (e) { /* on garde le total enregistré */ }
       const initVal = s.caisse_initiale || 0;
+      departEnregistre = initVal;
       $('input-debut').value = initVal ? (initVal / 100).toFixed(2) : '';
       $('input-fin').value   = s.caisse_reelle ? (s.caisse_reelle / 100).toFixed(2) : '';
       majAffichage();
     } else {
       // Pas de session → attendre que l'utilisateur entre la caisse de départ
       sessionId = null;
+      departEnregistre = null;
     }
   } catch (e) {
     console.error('Erreur chargement session :', e);
     toast('⚠️ Connexion perdue');
   }
+  majBoutonDepart();
 }
 
 let creationEnCours = false;
@@ -394,6 +396,7 @@ async function creerSession(initCentimes) {
     if (rows && rows[0]) {
       sessionId  = rows[0].id;
       totalCents = 0;
+      departEnregistre = initCentimes;
       majAffichage();
       toast('✅ Session démarrée !');
     }
@@ -402,6 +405,7 @@ async function creerSession(initCentimes) {
     toast('⚠️ Erreur création session');
   } finally {
     creationEnCours = false;
+    majBoutonDepart();
   }
 }
 
@@ -429,7 +433,7 @@ async function majSession() {
           prefer:  'return=minimal',
           body: JSON.stringify({
             total_ventes:    totalCents,
-            caisse_initiale: Math.round(debutVal * 100),
+            caisse_initiale: departEnregistre !== null ? departEnregistre : Math.round(debutVal * 100),
             caisse_reelle:   Math.round(finVal * 100),
           }),
         });
@@ -445,11 +449,38 @@ async function majSession() {
 /* =====================================================
    CAISSE DE DÉPART
    ===================================================== */
-function validerCaisseDepart() {
-  // Appelé si l'utilisateur veut démarrer sans session existante
+function majBoutonDepart() {
+  const b = $('btn-depart');
+  if (!b) return;
+  const vide   = $('input-debut').value === '';
+  const saisie = Math.round((parseFloat($('input-debut').value) || 0) * 100);
+  b.classList.remove('ok');
+  if (!sessionId) {
+    b.textContent = 'Valider';
+    b.disabled    = vide || creationEnCours;
+  } else if (saisie !== departEnregistre) {
+    b.textContent = 'Mettre à jour';
+    b.disabled    = vide;
+  } else {
+    b.textContent = '✓ Enregistrée';
+    b.disabled    = true;
+    b.classList.add('ok');
+  }
+}
+
+async function validerCaisseDepart() {
   const val = parseFloat($('input-debut').value);
   if (isNaN(val) || val < 0) { toast('⚠️ Montant invalide'); return; }
-  creerSession(Math.round(val * 100));
+  const centimes = Math.round(val * 100);
+  if (!sessionId) {            // démarrage de la session
+    await creerSession(centimes);
+    return;
+  }
+  // Session déjà ouverte : on met à jour le montant de départ
+  departEnregistre = centimes;
+  await majSession();
+  majBoutonDepart();
+  toast('✅ Caisse de départ mise à jour');
 }
 
 /* =====================================================
@@ -602,12 +633,14 @@ async function confirmerReset() {
     });
     // Remise à zéro de l'écran pour la session suivante
     sessionId  = null;
+    departEnregistre = null;
     totalCents = 0;
     historique = [];
     $('input-debut').value = '';
     $('input-fin').value   = '';
     $('ecart-box').style.display = 'none';
     majAffichage();
+    majBoutonDepart();
     chargerJournal();
     await chargerStock();
     chargerProduits();

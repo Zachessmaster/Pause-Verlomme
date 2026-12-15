@@ -362,6 +362,21 @@ a { text-decoration: none; color: inherit; }
   transition: border-color 0.15s;
 }
 .caisse-input:focus { outline: none; border-color: var(--accent); }
+.btn-depart {
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-depart:active:not(:disabled) { opacity: 0.85; }
+.btn-depart:disabled { background: var(--surface2); color: var(--text3); cursor: default; }
+.btn-depart.ok:disabled { background: var(--green-soft); color: var(--green); }
 .ecart-box {
   display: flex;
   justify-content: space-between;
