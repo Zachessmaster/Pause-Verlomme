@@ -374,6 +374,17 @@ a { text-decoration: none; color: inherit; }
   cursor: pointer;
   white-space: nowrap;
 }
+.btn-vider {
+  align-self: center;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-vider:active { opacity: 0.6; }
 .btn-depart:active:not(:disabled) { opacity: 0.85; }
 .btn-depart:disabled { background: var(--surface2); color: var(--text3); cursor: default; }
 .btn-depart.ok:disabled { background: var(--green-soft); color: var(--green); }

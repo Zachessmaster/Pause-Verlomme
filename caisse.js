@@ -468,6 +468,20 @@ function majBoutonDepart() {
   }
 }
 
+// Vide seulement les deux champs de caisse. Les ventes ne sont jamais touchées.
+function viderChampsCaisse() {
+  $('input-debut').value = '';
+  $('input-fin').value   = '';
+  $('ecart-box').style.display = 'none';
+  majBoutonDepart();
+  if (sessionId) {
+    majSessionDiffere();   // la caisse fin enregistrée repasse à 0 ; la caisse de départ de la session reste
+    toast('Champs vidés (départ enregistré : ' + (departEnregistre / 100).toFixed(2).replace('.', ',') + ' €)');
+  } else {
+    toast('Champs vidés');
+  }
+}
+
 async function validerCaisseDepart() {
   const val = parseFloat($('input-debut').value);
   if (isNaN(val) || val < 0) { toast('⚠️ Montant invalide'); return; }
