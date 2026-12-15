@@ -17,7 +17,7 @@ let PRODUITS     = [];  // chargés depuis la table 'produits'
 
 /* Fallback si Supabase indisponible */
 const UTILISATEURS_FALLBACK = [
-  { nom: 'Zach',    pin: '1234', role: 'admin', emoji: '👨‍💼' },
+  { nom: 'Zach',    pin: '1234', role: 'admin', emoji: '👨‍💼', local: true },
 ];
 const PRODUITS_FALLBACK = [
   { nom: 'Eau',    emoji: '💧', prix:  50, cat: 'Boissons' },
@@ -169,9 +169,30 @@ function majDots() {
 
 async function validerPin() {
   if (!userEnCours) return;
-  if (pinBuffer === userEnCours.pin) {
+  const pin = pinBuffer;
+  let profil = null;
+  try {
+    if (userEnCours.local) {
+      // Mode secours (Supabase injoignable au chargement)
+      if (pin === userEnCours.pin) profil = userEnCours;
+    } else {
+      const rows = await SB('rpc/verifier_pin', {
+        method: 'POST',
+        body: JSON.stringify({ p_id: userEnCours.id, p_pin: pin }),
+      });
+      if (Array.isArray(rows) && rows.length) profil = rows[0];
+    }
+  } catch (e) {
+    console.error('Erreur vérification PIN :', e);
+    $('pin-error').textContent = 'Connexion impossible, réessayez';
+    pinBuffer = '';   // on peut retaper tout de suite
+    majDots();
+    return;
+  }
+
+  if (profil) {
     // Bon PIN → connexion
-    userActif   = { ...userEnCours };
+    userActif   = { nom: profil.nom, emoji: profil.emoji, role: profil.role };
     pinBuffer   = '';
     hide('screen-login');
     show('screen-caisse');
@@ -185,10 +206,8 @@ async function validerPin() {
     const dots = $('pin-dots').querySelectorAll('span');
     dots.forEach(s => { s.classList.remove('filled'); s.classList.add('shake'); });
     $('pin-error').textContent = 'Code incorrect, réessayez';
-    setTimeout(() => {
-      pinBuffer = '';
-      majDots();
-    }, 600);
+    pinBuffer = '';   // on peut retaper tout de suite (les chiffres ne sont plus ignorés)
+    setTimeout(() => dots.forEach(s => s.classList.remove('shake')), 600);
   }
 }
 
@@ -329,11 +348,16 @@ async function chargerOuCreerSession() {
   const dat = dateJour();
   const per = periode();
   try {
-    const rows = await SB(`sessions?date=eq.${dat}&periode=eq.${per}&order=created_at.desc&limit=1`);
+    const rows = await SB(`sessions?date=eq.${dat}&periode=eq.${per}&cloturee=eq.false&order=created_at.desc&limit=1`);
     if (rows && rows.length > 0) {
       const s = rows[0];
       sessionId  = s.id;
       totalCents = s.total_ventes || 0;
+      try {
+        const v = await SB(`ventes?session_id=eq.${s.id}&order=created_at.asc&select=id,produit,emoji,prix,heure`);
+        historique = v.map(x => ({ id: x.id, nom: x.produit, emoji: x.emoji, prix: x.prix, heure: x.heure }));
+        totalCents = historique.reduce((t, x) => t + x.prix, 0);
+      } catch (e) { /* on garde le total enregistré */ }
       const initVal = s.caisse_initiale || 0;
       $('input-debut').value = initVal ? (initVal / 100).toFixed(2) : '';
       $('input-fin').value   = s.caisse_reelle ? (s.caisse_reelle / 100).toFixed(2) : '';
@@ -384,23 +408,35 @@ function majSessionDiffere() {
   clearTimeout(majSessionTimer);
   majSessionTimer = setTimeout(majSession, 600);
 }
+let majEnCours = false, majRelance = false;
 async function majSession() {
   if (!sessionId) return;
-  const debutVal = parseFloat($('input-debut').value) || 0;
-  const finVal = parseFloat($('input-fin').value) || 0;
+  // Une seule requête à la fois : sinon des mises à jour rapides peuvent arriver
+  // dans le désordre et enregistrer un ancien total.
+  if (majEnCours) { majRelance = true; return; }
+  majEnCours = true;
   try {
-    await SB(`sessions?id=eq.${sessionId}`, {
-      method:  'PATCH',
-      prefer:  'return=minimal',
-
-      body: JSON.stringify({
-        total_ventes:    totalCents,
-        caisse_initiale: Math.round(debutVal * 100),
-        caisse_reelle:   Math.round(finVal * 100),
-      }),
-    });
-  } catch (e) {
-    console.warn('Erreur maj session :', e);
+    do {
+      majRelance = false;
+      if (!sessionId) break;
+      const debutVal = parseFloat($('input-debut').value) || 0;
+      const finVal   = parseFloat($('input-fin').value)   || 0;
+      try {
+        await SB(`sessions?id=eq.${sessionId}`, {
+          method:  'PATCH',
+          prefer:  'return=minimal',
+          body: JSON.stringify({
+            total_ventes:    totalCents,
+            caisse_initiale: Math.round(debutVal * 100),
+            caisse_reelle:   Math.round(finVal * 100),
+          }),
+        });
+      } catch (e) {
+        console.warn('Erreur maj session :', e);
+      }
+    } while (majRelance);
+  } finally {
+    majEnCours = false;
   }
 }
 
@@ -547,21 +583,22 @@ function fermerModal() {
 async function confirmerReset() {
   fermerModal();
   if (!sessionId) return;
+  clearTimeout(majSessionTimer);
+  const debutVal = parseFloat($('input-debut').value) || 0;
+  const finVal   = parseFloat($('input-fin').value)   || 0;
   try {
-    // Supprimer les ventes de la session
-    await SB(`ventes?session_id=eq.${sessionId}`, {
-      method:  'DELETE',
-      prefer:  'return=minimal',
-
-    });
-    // Remettre la session à zéro
+    // La session est marquée clôturée ; les ventes restent (bilan, stock, export)
     await SB(`sessions?id=eq.${sessionId}`, {
-      method:  'PATCH',
-      prefer:  'return=minimal',
-
-      body: JSON.stringify({ total_ventes: 0, caisse_reelle: 0, caisse_initiale: 0 }),
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify({
+        cloturee:        true,
+        total_ventes:    totalCents,
+        caisse_initiale: Math.round(debutVal * 100),
+        caisse_reelle:   Math.round(finVal * 100),
+      }),
     });
-    // Reset local
+    // Remise à zéro de l'écran pour la session suivante
     sessionId  = null;
     totalCents = 0;
     historique = [];
@@ -713,7 +750,7 @@ async function exporter() {
 async function chargerConfig() {
   try {
     const [users, prods] = await Promise.all([
-      SB('users?actif=eq.true&order=id.asc&select=nom,pin,role,emoji'),
+      SB('rpc/lister_utilisateurs', { method: 'POST', body: '{}' }),
       SB('produits?actif=eq.true&order=ordre.asc,id.asc&select=nom,emoji,prix,cat'),
     ]);
     UTILISATEURS = users.length  ? users : UTILISATEURS_FALLBACK;

@@ -6,25 +6,30 @@
 'use strict';
 
 const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTM1MjUzNywiZXhwIjoyMDk0OTI4NTM3fQ.f4lImWf5qkJpcaiLn2Xm7GcU9maA5xWjK7_EutvWmmA';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';   // clé publique (anon) : l'admin passe par sa connexion
 
 /* =====================================================
    HELPERS
    ===================================================== */
-const SB = (path, opts = {}) => {
+const SB = async (path, opts = {}, retry = true) => {
   const { prefer, headers: extraHeaders, ...rest } = opts;
-  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  const token = await jetonValide();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       Prefer: prefer || (extraHeaders && extraHeaders.Prefer) || 'return=representation',
     },
     ...rest,
-  }).then(r => {
-    if (r.status === 204 || r.headers.get('content-length') === '0') return {};
-    return r.ok ? r.json() : r.json().then(e => Promise.reject(e));
   });
+  if (r.status === 401 && retry) {
+    // Jeton refusé : une tentative de renouvellement, sinon retour à la connexion
+    try { await rafraichirSession(); } catch { throw { message: 'Session expirée' }; }
+    return SB(path, opts, false);
+  }
+  if (r.status === 204 || r.headers.get('content-length') === '0') return {};
+  return r.ok ? r.json() : r.json().then(e => Promise.reject(e));
 };
 
 const eur  = c => `${(c / 100).toFixed(2).replace('.', ',')} €`;
@@ -60,53 +65,109 @@ function updateThemeBtn(t) {
 }
 
 /* =====================================================
-   LOGIN ADMIN (PIN)
+   CONNEXION ADMIN (Supabase Auth : e-mail + mot de passe)
+   Le compte doit avoir app_metadata.role = 'admin'.
    ===================================================== */
-let adminPinBuffer = '';
-let adminUsers     = [];   // users chargés depuis Supabase
+const AUTH_KEY = 'pv_admin_session';
+let adminSession = null;   // { access_token, refresh_token, expires_at, admin }
 
-async function chargerAdminUsers() {
+function lireSessionStockee() {
+  try { return JSON.parse(sessionStorage.getItem(AUTH_KEY)); } catch { return null; }
+}
+function stockerSession(s) {
+  adminSession = s;
   try {
-    adminUsers = await SB('users?actif=eq.true&role=eq.admin&select=pin');
-  } catch {
-    adminUsers = [];
+    if (s) sessionStorage.setItem(AUTH_KEY, JSON.stringify(s));
+    else   sessionStorage.removeItem(AUTH_KEY);
+  } catch { /* stockage indisponible : on garde seulement en mémoire */ }
+}
+
+async function authRequest(grant, body) {
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grant}`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw data;
+  return data;
+}
+
+function sessionDepuisReponse(d) {
+  const role = d.user && d.user.app_metadata && d.user.app_metadata.role;
+  return {
+    access_token:  d.access_token,
+    refresh_token: d.refresh_token,
+    expires_at:    Date.now() + (d.expires_in || 3600) * 1000 - 30000,
+    admin:         role === 'admin',
+  };
+}
+
+async function rafraichirSession() {
+  try {
+    if (!adminSession || !adminSession.refresh_token) throw new Error('pas de session');
+    const s = sessionDepuisReponse(await authRequest('refresh_token', { refresh_token: adminSession.refresh_token }));
+    if (!s.admin) throw new Error('pas admin');
+    stockerSession(s);
+  } catch (e) {
+    montrerLoginAdmin('Session expirée, reconnectez-vous');
+    throw e;
   }
 }
 
-function adminPinKey(c) {
-  if (adminPinBuffer.length >= 4) return;
-  adminPinBuffer += String(c);
-  majAdminDots();
-  if (adminPinBuffer.length === 4) setTimeout(validerAdminPin, 120);
+async function jetonValide() {
+  if (!adminSession) { montrerLoginAdmin(''); throw { message: 'Non connecté' }; }
+  if (Date.now() >= adminSession.expires_at) await rafraichirSession();
+  return adminSession.access_token;
 }
-function adminPinRetour() {
-  adminPinBuffer = adminPinBuffer.slice(0, -1);
-  majAdminDots();
-  $('admin-pin-error').textContent = '';
+
+function montrerLoginAdmin(msg) {
+  stockerSession(null);
+  $('screen-admin').classList.add('hidden');
+  $('screen-admin-login').classList.remove('hidden');
+  $('admin-login-error').textContent = msg || '';
 }
-function majAdminDots() {
-  $('admin-pin-dots').querySelectorAll('span').forEach((s, i) => {
-    s.classList.toggle('filled', i < adminPinBuffer.length);
-    s.classList.remove('shake');
-  });
+
+async function ouvrirPanneauAdmin() {
+  $('screen-admin-login').classList.add('hidden');
+  $('screen-admin').classList.remove('hidden');
+  await chargerProduits();
+  afficherProduits();
 }
-async function validerAdminPin() {
-  // Chercher si un admin a ce PIN
-  const match = adminUsers.find(u => u.pin === adminPinBuffer);
-  if (match) {
-    $('screen-admin-login').classList.add('hidden');
-    $('screen-admin').classList.remove('hidden');
-    adminPinBuffer = '';
-    majAdminDots();
-    await chargerProduits();
-    afficherProduits();
-  } else {
-    $('admin-pin-dots').querySelectorAll('span').forEach(s => {
-      s.classList.remove('filled');
-      s.classList.add('shake');
-    });
-    $('admin-pin-error').textContent = 'PIN incorrect';
-    setTimeout(() => { adminPinBuffer = ''; majAdminDots(); }, 600);
+
+async function connexionAdmin() {
+  const email = $('admin-email').value.trim();
+  const mdp   = $('admin-mdp').value;
+  const err   = $('admin-login-error');
+  err.textContent = '';
+  if (!email || !mdp) { err.textContent = 'E-mail et mot de passe requis'; return; }
+  const btn = $('btn-admin-login');
+  btn.disabled = true;
+  try {
+    const s = sessionDepuisReponse(await authRequest('password', { email, password: mdp }));
+    if (!s.admin) { err.textContent = "Ce compte n'a pas les droits administrateur"; return; }
+    stockerSession(s);
+    $('admin-mdp').value = '';
+    await ouvrirPanneauAdmin();
+  } catch (e) {
+    const code = e && (e.error_code || e.code);
+    err.textContent = code === 'invalid_credentials' ? 'E-mail ou mot de passe incorrect'
+                                                     : 'Connexion impossible, réessayez';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deconnexionAdmin() {
+  const token = adminSession && adminSession.access_token;
+  montrerLoginAdmin('');
+  if (token) {
+    try {
+      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+      });
+    } catch { /* sans importance */ }
   }
 }
 
@@ -326,8 +387,6 @@ async function sauvegarderUser() {
     fermerModalUser();
     await chargerUsers();
     afficherUsers();
-    // Recharger aussi pour le login admin
-    await chargerAdminUsers();
   } catch (e) {
     console.error(e);
     toast('⚠️ Erreur enregistrement');
@@ -398,12 +457,12 @@ async function purgerBase() {
    ===================================================== */
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
-  await chargerAdminUsers();
-  // Clavier physique pour le PIN
-  document.addEventListener('keydown', e => {
-    if ($('screen-admin').classList.contains('hidden')) {
-      if (e.key >= '0' && e.key <= '9') adminPinKey(parseInt(e.key));
-      if (e.key === 'Backspace') adminPinRetour();
-    }
-  });
+  $('admin-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('admin-mdp').focus(); });
+  $('admin-mdp').addEventListener('keydown',   e => { if (e.key === 'Enter') connexionAdmin(); });
+  // Session encore valable dans cet onglet ? On évite de retaper le mot de passe.
+  const s = lireSessionStockee();
+  if (s && s.admin) {
+    adminSession = s;
+    try { await jetonValide(); await ouvrirPanneauAdmin(); } catch { /* retour à l'écran de connexion */ }
+  }
 });
