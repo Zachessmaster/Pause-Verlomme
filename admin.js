@@ -6,7 +6,7 @@
 'use strict';
 
 const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';   // clé publique (anon) : l'admin passe par sa connexion
+const SUPABASE_KEY = 'sb_publishable_WitQGM86QgMCiFRzoPLx4w_oRRUFE1S';   // clé publique (publishable)
 
 /* =====================================================
    HELPERS
