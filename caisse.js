@@ -8,6 +8,8 @@
 /* ---------- SUPABASE CONFIG ---------- */
 const SUPABASE_URL = 'https://caadurhvfikairqkvzsn.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNhYWR1cmh2ZmlrYWlycWt2enNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzNTI1MzcsImV4cCI6MjA5NDkyODUzN30.e_72L5_97aEgQ391QGCqrQQ1vuIlfDChfCmpR03JEZ8';
+// Ancienne clé (JWT « eyJ… ») : envoyée aussi en Authorization. Nouvelle clé « sb_publishable_… » : uniquement dans apikey.
+const AUTH_ANON = SUPABASE_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${SUPABASE_KEY}` } : {};
 
 /* ---------- DONNÉES DYNAMIQUES (chargées depuis Supabase) ----------
    Modifiables sans toucher au code, via le panneau admin (/admin.html)
@@ -33,7 +35,7 @@ const SB = (path, opts = {}) => {
   return fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: {
       apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
+      ...AUTH_ANON,
       'Content-Type': 'application/json',
       Prefer: prefer || 'return=representation',
     },
