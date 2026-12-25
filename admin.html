@@ -9,14 +9,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
+<!--
+  Panneau d'administration. Structure seulement : la logique est dans
+  js/admin/. Chaque bouton porte un data-action (voir js/admin/main.js).
+-->
 
-<!-- ========== ÉCRAN LOGIN ADMIN ========== -->
+<!-- ========== CONNEXION ADMIN ========== -->
 <div class="screen" id="screen-admin-login">
   <div class="login-wrap">
     <div class="login-logo">🔐</div>
     <div class="login-title">Panneau Admin</div>
     <div class="login-sub">Réservé au gestionnaire</div>
-    <form class="admin-login-form" onsubmit="connexionAdmin(); return false;" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px;margin-top:8px">
+    <form class="admin-login-form" id="admin-form">
       <div class="field-row">
         <label class="field-label" for="admin-email">E-mail</label>
         <input type="email" id="admin-email" autocomplete="username" inputmode="email" placeholder="vous@exemple.com">
@@ -28,89 +32,89 @@
       <div class="pin-error" id="admin-login-error" role="alert"></div>
       <button type="submit" class="btn-valider" id="btn-admin-login">Se connecter</button>
     </form>
-    <a href="index.html" class="btn-back" style="margin-top:16px;font-size:14px">‹ Retour à la caisse</a>
+    <a href="index.html" class="btn-back lien-retour">‹ Retour à la caisse</a>
   </div>
 </div>
 
-<!-- ========== PANNEAU ADMIN ========== -->
+<!-- ========== PANNEAU ========== -->
 <div class="screen hidden" id="screen-admin">
 
   <header class="stock-header">
     <div class="stock-header-left">
       <a href="index.html" class="btn-back">‹ Caisse</a>
-      <span style="font-size:18px;font-weight:700">⚙️ Admin</span>
+      <span class="stock-titre">⚙️ Admin</span>
     </div>
     <div class="header-right">
-      <button class="btn-icon" onclick="toggleTheme()">🌙</button>
+      <button class="btn-icon" data-action="theme">🌙</button>
     </div>
   </header>
 
   <div class="tabs-bar">
-    <button class="tab-btn active" id="tab-btn-produits" onclick="switchAdminTab('produits')">🍫 Produits</button>
-    <button class="tab-btn" id="tab-btn-users" onclick="switchAdminTab('users')">👥 Utilisateurs</button>
-    <button class="tab-btn" id="tab-btn-params" onclick="switchAdminTab('params')">⚙️ Paramètres</button>
+    <button class="tab-btn active" id="tab-btn-produits" data-action="onglet" data-onglet="produits">🍫 Produits</button>
+    <button class="tab-btn" id="tab-btn-users" data-action="onglet" data-onglet="users">👥 Utilisateurs</button>
+    <button class="tab-btn" id="tab-btn-params" data-action="onglet" data-onglet="params">⚙️ Paramètres</button>
   </div>
 
-  <!-- TAB PRODUITS -->
+  <!-- Produits -->
   <div class="tab-panel active" id="tab-produits">
-    <button class="btn-add-fab" onclick="ouvrirModalProduit(null)">+ Nouveau produit</button>
+    <button class="btn-add-fab" data-action="produit-nouveau">+ Nouveau produit</button>
     <div id="produits-liste"></div>
   </div>
 
-  <!-- TAB UTILISATEURS -->
+  <!-- Utilisateurs -->
   <div class="tab-panel" id="tab-users">
-    <button class="btn-add-fab" onclick="ouvrirModalUser(null)">+ Nouvel utilisateur</button>
+    <button class="btn-add-fab" data-action="user-nouveau">+ Nouvel utilisateur</button>
     <div id="users-liste"></div>
   </div>
 
-  <!-- TAB PARAMÈTRES -->
+  <!-- Paramètres -->
   <div class="tab-panel" id="tab-params">
-    <div class="card-section" style="margin-bottom:12px">
+    <div class="card-section carte-suivie">
       <div class="section-title">À propos</div>
-      <p style="font-size:14px;color:var(--text2);line-height:1.6">
-        Cafet Roger Verlomme v8<br>
+      <p class="texte-a-propos">
+        Cafet Roger Verlomme v9<br>
         Toute modification ici est immédiate pour tous les appareils.
       </p>
     </div>
-    <div class="card-section" style="margin-bottom:12px">
+    <div class="card-section carte-suivie">
       <div class="section-title">Exporter toutes les ventes</div>
-      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">Télécharge un CSV avec toutes les ventes en base.</p>
-      <button class="btn-valider" onclick="exporterToutesVentes()">↓ Exporter CSV complet</button>
+      <p class="texte-aide">Télécharge un CSV avec toutes les ventes en base.</p>
+      <button class="btn-valider" data-action="exporter-ventes">↓ Exporter CSV complet</button>
     </div>
-    <div class="card-section" style="margin-bottom:12px">
+    <div class="card-section carte-suivie">
       <div class="section-title">Session</div>
-      <button class="btn-secondary" style="width:100%" onclick="deconnexionAdmin()">Se déconnecter</button>
+      <button class="btn-secondary btn-plein" data-action="deconnexion">Se déconnecter</button>
     </div>
     <div class="card-section">
-      <div class="section-title" style="color:var(--red)">Zone dangereuse</div>
-      <p style="font-size:13px;color:var(--text2);margin-bottom:12px">Supprime définitivement toutes les ventes et sessions de la base.</p>
-      <button class="btn-reset" onclick="purgerBase()">🗑️ Purger toutes les données</button>
+      <div class="section-title titre-danger">Zone dangereuse</div>
+      <p class="texte-aide">Supprime définitivement toutes les ventes et sessions de la base.</p>
+      <button class="btn-reset" data-action="purger">🗑️ Purger toutes les données</button>
     </div>
   </div>
 
 </div>
 
-<!-- ========== MODAL PRODUIT ========== -->
+<!-- ========== FENÊTRE PRODUIT ========== -->
 <div class="modal-overlay hidden" id="modal-produit">
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="modal-title" id="modal-produit-titre">Nouveau produit</div>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+    <div class="formulaire-modal">
       <input type="hidden" id="edit-produit-id">
       <div class="field-row">
-        <label class="field-label">Emoji</label>
-        <input type="text" id="edit-emoji" maxlength="2" placeholder="🍫" style="width:60px;font-size:24px;text-align:center">
+        <label class="field-label" for="edit-emoji">Emoji</label>
+        <input type="text" id="edit-emoji" class="input-emoji" maxlength="2" placeholder="🍫">
       </div>
       <div class="field-row">
-        <label class="field-label">Nom du produit</label>
+        <label class="field-label" for="edit-nom">Nom du produit</label>
         <input type="text" id="edit-nom" placeholder="Ex : Chips" maxlength="20">
       </div>
       <div class="field-row">
-        <label class="field-label">Prix de vente (€)</label>
+        <label class="field-label" for="edit-prix">Prix de vente (€)</label>
         <input type="number" inputmode="decimal" id="edit-prix" min="0" step="0.10" placeholder="1.00">
       </div>
       <div class="field-row">
-        <label class="field-label">Catégorie</label>
+        <label class="field-label" for="edit-cat">Catégorie</label>
         <input type="text" id="edit-cat" placeholder="Ex : Snacks" list="cats-list">
         <datalist id="cats-list">
           <option value="Boissons">
@@ -119,8 +123,8 @@
           <option value="Sandwichs">
         </datalist>
       </div>
-      <div class="field-row" style="flex-direction:row;align-items:center;gap:10px">
-        <label class="field-label" style="flex:1">Produit actif (visible à la caisse)</label>
+      <div class="field-row field-row-inline">
+        <label class="field-label field-label-plein" for="edit-actif">Produit actif (visible à la caisse)</label>
         <label class="toggle-switch">
           <input type="checkbox" id="edit-actif" checked>
           <span class="toggle-track"></span>
@@ -128,42 +132,42 @@
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn-secondary" onclick="fermerModalProduit()">Annuler</button>
-      <button class="btn-valider" style="margin:0" onclick="sauvegarderProduit()">✓ Enregistrer</button>
+      <button class="btn-secondary" data-action="produit-fermer">Annuler</button>
+      <button class="btn-valider btn-valider-modal" data-action="produit-enregistrer">✓ Enregistrer</button>
     </div>
-    <button class="btn-delete" id="btn-delete-produit" onclick="supprimerProduit()" style="display:none">🗑️ Supprimer ce produit</button>
+    <button class="btn-delete hidden" id="btn-delete-produit" data-action="produit-supprimer">🗑️ Supprimer ce produit</button>
   </div>
 </div>
 
-<!-- ========== MODAL UTILISATEUR ========== -->
+<!-- ========== FENÊTRE UTILISATEUR ========== -->
 <div class="modal-overlay hidden" id="modal-user">
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="modal-title" id="modal-user-titre">Nouvel utilisateur</div>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+    <div class="formulaire-modal">
       <input type="hidden" id="edit-user-id">
       <div class="field-row">
-        <label class="field-label">Emoji / Avatar</label>
-        <input type="text" id="edit-user-emoji" maxlength="2" placeholder="🎒" style="width:60px;font-size:24px;text-align:center">
+        <label class="field-label" for="edit-user-emoji">Emoji / Avatar</label>
+        <input type="text" id="edit-user-emoji" class="input-emoji" maxlength="2" placeholder="🎒">
       </div>
       <div class="field-row">
-        <label class="field-label">Prénom / Pseudo</label>
+        <label class="field-label" for="edit-user-nom">Prénom / Pseudo</label>
         <input type="text" id="edit-user-nom" placeholder="Ex : Alex" maxlength="20">
       </div>
       <div class="field-row">
-        <label class="field-label">PIN (4 chiffres)</label>
+        <label class="field-label" for="edit-user-pin">PIN (4 chiffres)</label>
         <input type="text" inputmode="numeric" id="edit-user-pin" maxlength="4" placeholder="••••"
                pattern="[0-9]{4}" autocomplete="off">
       </div>
       <div class="field-row">
-        <label class="field-label">Rôle</label>
+        <label class="field-label" for="edit-user-role">Rôle</label>
         <select id="edit-user-role" class="select-field">
           <option value="eleve">Élève</option>
           <option value="admin">Admin (voit le bouton Admin à la caisse)</option>
         </select>
       </div>
-      <div class="field-row" style="flex-direction:row;align-items:center;gap:10px">
-        <label class="field-label" style="flex:1">Compte actif</label>
+      <div class="field-row field-row-inline">
+        <label class="field-label field-label-plein" for="edit-user-actif">Compte actif</label>
         <label class="toggle-switch">
           <input type="checkbox" id="edit-user-actif" checked>
           <span class="toggle-track"></span>
@@ -171,14 +175,14 @@
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn-secondary" onclick="fermerModalUser()">Annuler</button>
-      <button class="btn-valider" style="margin:0" onclick="sauvegarderUser()">✓ Enregistrer</button>
+      <button class="btn-secondary" data-action="user-fermer">Annuler</button>
+      <button class="btn-valider btn-valider-modal" data-action="user-enregistrer">✓ Enregistrer</button>
     </div>
-    <button class="btn-delete" id="btn-delete-user" onclick="supprimerUser()" style="display:none">🗑️ Supprimer cet utilisateur</button>
+    <button class="btn-delete hidden" id="btn-delete-user" data-action="user-supprimer">🗑️ Supprimer cet utilisateur</button>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="admin.js"></script>
+<script type="module" src="js/admin/main.js"></script>
 </body>
 </html>

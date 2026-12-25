@@ -5,7 +5,9 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "supabase_securite.sql"
+      "supabase_securite.sql",
+      "README.md",
+      "tests/**"
     ],
     "headers": [
       {
