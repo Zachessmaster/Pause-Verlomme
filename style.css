@@ -1,6 +1,15 @@
 /* =====================================================
-   CAFET ROGER VERLOMME — Style v7
-   Mobile-first, light + dark mode, PIN login
+   PAUSE VERLOMME — feuille de style
+   Mobile-first, mode clair + sombre.
+
+   Plan du fichier :
+     1. Base et variables de couleur (clair / sombre)
+     2. Connexion (liste des personnes, code PIN)
+     3. Caisse (en-tête, total, caisse départ/fin, produits, journal)
+     4. Fenêtres (modales) et messages (toast)
+     5. Page Stock (onglets, stock, appro, bilan)
+     6. Admin
+     7. Petits utilitaires (classes réutilisées dans les pages)
    ===================================================== */
 
 /* ---------- RESET & BASE ---------- */
@@ -272,7 +281,6 @@ a { text-decoration: none; color: inherit; }
 }
 .badge-matin  { background: var(--orange-soft); color: var(--orange); }
 .badge-aprem  { background: var(--purple-soft); color: var(--purple); }
-.badge-neutre { background: var(--surface2); color: var(--text2); }
 
 .header-right { display: flex; align-items: center; gap: 8px; }
 .header-user {
@@ -430,10 +438,8 @@ a { text-decoration: none; color: inherit; }
   background: var(--accent-soft);
   border-color: var(--accent);
 }
-.prod-btn.out-of-stock {
-  opacity: 0.45;
-  pointer-events: none;
-}
+/* Épuisé : grisé, mais on peut toujours le vendre (le stock saisi peut être faux) */
+.prod-btn.out-of-stock { opacity: 0.45; }
 .prod-emoji { font-size: 26px; line-height: 1; }
 .prod-nom { font-size: 11px; font-weight: 600; text-align: center; line-height: 1.2; color: var(--text); }
 .prod-prix { font-size: 12px; font-weight: 700; color: var(--accent); }
@@ -722,7 +728,6 @@ a { text-decoration: none; color: inherit; }
   align-items: center;
 }
 .sc-emoji { font-size: 24px; }
-.sc-info { }
 .sc-nom { font-size: 14px; font-weight: 600; }
 .sc-sub { font-size: 12px; color: var(--text3); margin-top: 1px; }
 .sc-bar-wrap { height: 4px; background: var(--surface2); border-radius: 100px; overflow: hidden; margin-top: 6px; width: 100%; }
@@ -755,12 +760,13 @@ a { text-decoration: none; color: inherit; }
 }
 .appro-header:active { background: var(--surface2); }
 .appro-fields {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 10px;
   padding: 0 14px 14px;
   border-top: 1px solid var(--border);
 }
+.appro-fields.ouvert { display: flex; }
 .field-row { display: flex; flex-direction: column; gap: 4px; }
 .field-label { font-size: 12px; color: var(--text2); font-weight: 500; }
 .field-row input {
@@ -1009,6 +1015,45 @@ a { text-decoration: none; color: inherit; }
 .btn-nav-admin:active { background: var(--border); }
 
 /* =====================================================
-   UTILS
+   PETITS UTILITAIRES
+   Classes réutilisées dans les pages (elles remplacent les style="…" qui
+   étaient écrits à la main dans le HTML).
    ===================================================== */
-.sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0; }
+
+/* Titre de catégorie (Appro, Admin) */
+.groupe-titre {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 12px 2px 4px;
+}
+
+.btn-plein { width: 100%; }
+
+/* Page Stock */
+.stock-titre { font-size: 18px; font-weight: 700; }
+.appro-consigne { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+.appro-prix { margin-left: auto; color: var(--text3); font-weight: 400; }
+.section-title-bilan { padding: 4px 2px 8px; }
+.bilan-total { font-weight: 700; border-top: 2px solid var(--border); }
+.bilan-note { font-size: 12px; color: var(--text3); margin-top: 12px; line-height: 1.5; }
+
+/* Fenêtre de clôture */
+.modal-row-titre { margin-top: 8px; }
+.modal-row-titre .label { font-weight: 600; }
+
+/* Admin */
+.admin-login-form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; margin-top: 8px; }
+.lien-retour { margin-top: 16px; font-size: 14px; }
+.carte-suivie { margin-bottom: 12px; }
+.texte-a-propos { font-size: 14px; color: var(--text2); line-height: 1.6; }
+.texte-aide { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+.titre-danger { color: var(--red); }
+.formulaire-modal { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.field-row input.input-emoji { width: 60px; font-size: 24px; text-align: center; }
+.field-row-inline { flex-direction: row; align-items: center; gap: 10px; }
+.field-label-plein { flex: 1; }
+.btn-valider-modal { margin: 0; }
